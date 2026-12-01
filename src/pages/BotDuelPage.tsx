@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, DoorOpen, Loader2, Swords, Trophy } from 'lucide-react';
 import { QuestionView } from '@/components/QuestionView';
 import { QuestionNumbers } from '@/components/QuestionNumbers';
@@ -36,6 +36,7 @@ function Centered({ children }: { children: React.ReactNode }) {
  */
 const BotDuelPage = () => {
   const navigate = useNavigate();
+  const fromLeaderboard = (useLocation().state as { from?: string } | null)?.from === 'lb';
   const t = useT();
   const fullAccess = useFullAccess();
 
@@ -60,6 +61,33 @@ const BotDuelPage = () => {
   const playerFinished = useRef(false);
   const botFinished = useRef(false);
   const botScoreRef = useRef(0);
+  // history entries added by the Back-button guard below, so leaving can remove them all
+  const guardPushes = useRef(0);
+  const leaving = useRef(false);
+
+  /** Leave the practice game for good: drop our guard entries so Back never returns here. */
+  const leave = useCallback(
+    (target: '/leaderboard' | '/') => {
+      leaving.current = true;
+      const n = guardPushes.current;
+      guardPushes.current = 0;
+      if (target === '/leaderboard' && fromLeaderboard) {
+        window.history.go(-(n + 1)); // straight back onto the tournament page we came from
+        return;
+      }
+      if (n > 0) {
+        const once = () => {
+          window.removeEventListener('popstate', once);
+          navigate(target, { replace: true });
+        };
+        window.addEventListener('popstate', once);
+        window.history.go(-n);
+      } else {
+        navigate(target, { replace: true });
+      }
+    },
+    [fromLeaderboard, navigate],
+  );
 
   const botSays = useCallback(
     (moment: BotMoment, delay = 900 + Math.random() * 1600) => {
@@ -226,8 +254,11 @@ const BotDuelPage = () => {
   useEffect(() => {
     if (phase !== 'play' && phase !== 'countdown') return;
     window.history.pushState(null, '', window.location.href);
+    guardPushes.current += 1;
     const onPop = () => {
+      if (leaving.current) return;
       window.history.pushState(null, '', window.location.href);
+      guardPushes.current += 1;
       setLeaveOpen(true);
     };
     window.addEventListener('popstate', onPop);
@@ -245,7 +276,7 @@ const BotDuelPage = () => {
         </DialogHeader>
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => setLeaveOpen(false)}>{t('Давом этиш', 'Остаться')}</Button>
-          <Button variant="destructive" onClick={() => navigate('/leaderboard', { replace: true })}>
+          <Button variant="destructive" onClick={() => leave('/leaderboard')}>
             <DoorOpen className="mr-2 h-4 w-4" />
             {t('Чиқиш', 'Выйти')}
           </Button>
@@ -316,11 +347,11 @@ const BotDuelPage = () => {
             <Swords className="mr-2 h-4 w-4" />
             {t('Яна ўйнаш', 'Сыграть ещё')}
           </Button>
-          <Button variant="outline" onClick={() => navigate('/leaderboard', { replace: true })} className="mb-3 w-full">
+          <Button variant="outline" onClick={() => leave('/leaderboard')} className="mb-3 w-full">
             <Trophy className="mr-2 h-4 w-4" />
             {t('Турнирга қайтиш', 'К турниру')}
           </Button>
-          <Button variant="ghost" onClick={() => navigate('/', { replace: true })} className="w-full">
+          <Button variant="ghost" onClick={() => leave('/')} className="w-full">
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t('Бош саҳифа', 'На главную')}
           </Button>

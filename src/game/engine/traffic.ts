@@ -1,22 +1,31 @@
-// Other cars on the autodrome: white Cobalt / Malibu / Tracker that drive the exam route
-// on their own (stop at the zebra and the railway, cross the junction, finish, start again).
+// Other cars on the autodrome: white Cobalt / Malibu / Tracker that drive a closed loop of the
+// two-way roads on their own, keeping to the right-hand lane, stopping at the railway crossing and
+// at the red light of the intersection.
 //
-// They are KINEMATIC: no physics bodies, so they never push the player, never tip over and
-// never break. They keep their distance (a car ahead, the player, another car -> slow down and
-// stop), and when a car and the player touch, only the AI car slides gently out of the way while
-// the player loses a little speed. Students can test our physics without anything flying.
+// The route is BAKED (scripts/bake_traffic_route.py -> public/game/traffic_route.json): it is
+// searched on the real map with every solid thing in it (islands + kerbs, hedges, fence, barriers,
+// lamps, signs) and validated, so nothing is computed here and the cars cannot cut a corner over a kerb.
+//
+// They are KINEMATIC: no physics bodies, so they never push the player, never tip over and never
+// break. A car brakes only for something that is really in its way (a car or the student in its own
+// lane, close ahead); the student driving past in the other lane or beside it changes nothing.
+// When a car and the student touch, only the AI car slides gently out of the way.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { gameFile, gameFileOptional } from './preload';
-import { distToIslands, depthInIsland, type Course } from './course';
+import { gameFile, gameFileOptional, lowDevice } from './preload';
+import { distToIslands, type Course } from './course';
 import type { AutodromeMeta } from './assets';
+import type { LightController } from './lights';
 import { COBALT, MALIBU, TRACKER, withRig, type CarRigJson, type VehicleProfile } from './vehicles';
 
 const BASE = `${import.meta.env.BASE_URL}game/`;
-const CELL = 1; // metres per path-finding cell
 const WHITE = 0xeeeeea;
+/** The same three cars, in the same order, every time: they never swap while you play. */
 const TRAFFIC_MODELS = [COBALT, MALIBU, TRACKER];
+const CRUISE = 6.5; // m/s on a straight (about 23 km/h, like a student on the course)
+const SHADOW_RANGE = 40; // only cars this close to the student cast shadows
+const SHOW_RANGE = 110;
 
 export interface PlayerState {
   x: number;
@@ -36,17 +45,26 @@ export interface TrafficApi {
   update(dt: number, player: PlayerState): { contact: number };
   dispose(): void;
   /** for tests: where the cars are and the route they follow */
-  debug(): { cars: { x: number; z: number; v: number; idx: number; name: string }[]; route: [number, number][] };
+  debug(): { cars: { x: number; z: number; v: number; idx: number; name: string; uuid: string }[]; route: [number, number][] };
+}
+
+interface Route {
+  path: THREE.Vector2[]; // closed loop, 1 m apart
+  stops: { i: number; s: number }[];
+  lights: { i: number; a: 'N' | 'S' | 'E' | 'W' }[];
 }
 
 interface Model {
   profile: VehicleProfile;
   scene: THREE.Object3D;
+  tail: THREE.MeshStandardMaterial[];
 }
 
 interface Agent {
   root: THREE.Object3D;
-  wheels: THREE.Object3D[]; // fl fr rl rr
+  meshes: THREE.Mesh[];
+  tail: THREE.MeshStandardMaterial[];
+  wheels: THREE.Object3D[]; // fl fr rl rr (steering pivots)
   profile: VehicleProfile;
   x: number;
   z: number;
@@ -54,214 +72,109 @@ interface Agent {
   v: number;
   steer: number;
   spin: number;
-  path: THREE.Vector2[];
   nextIdx: number;
   stopLeft: number; // seconds still to wait at a stop point
-  done: Set<number>; // stop points already served on this lap
-  blocked: number;
+  served: number; // index of the stop point served last (-1 none)
+  accel: number; // smoothed longitudinal acceleration, for the body pitch
   half: { w: number; front: number; rear: number };
-}
-
-type Stop = { index: number; seconds: number };
-
-// ---------------------------------------------------------------- path finding
-
-interface Grid {
-  w: number;
-  h: number;
-  clear: Float32Array; // metres to the nearest island or fence (0 = not drivable)
-}
-
-function buildGrid(meta: AutodromeMeta, course: Course): Grid {
-  const w = Math.ceil(meta.width / CELL);
-  const h = Math.ceil(meta.depth / CELL);
-  const clear = new Float32Array(w * h);
-  const ramp = course.ramp;
-  for (let j = 0; j < h; j++) {
-    for (let i = 0; i < w; i++) {
-      const x = (i + 0.5) * CELL;
-      const z = (j + 0.5) * CELL;
-      const edge = Math.min(x, z, meta.width - x, meta.depth - z) - 2; // keep off the fence
-      if (edge <= 0) continue;
-      if (x > ramp.x0 - 2 && x < ramp.x1 + 2 && z > ramp.z0 - 3 && z < ramp.z1 + 3) continue; // the ramp is an exercise, not a route
-      if (depthInIsland(meta.islands, x, z) >= 0) continue;
-      clear[j * w + i] = Math.min(edge, distToIslands(meta.islands, x, z));
-    }
-  }
-  return { w, h, clear };
-}
-
-function nearestFree(g: Grid, x: number, z: number, minClear = 2.2): [number, number] | null {
-  const ci = Math.floor(x / CELL);
-  const cj = Math.floor(z / CELL);
-  for (let r = 0; r < 40; r++) {
-    let best: [number, number] | null = null;
-    let bestD = 1e9;
-    for (let j = cj - r; j <= cj + r; j++) {
-      for (let i = ci - r; i <= ci + r; i++) {
-        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
-        if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue;
-        if (g.clear[j * g.w + i] < minClear) continue;
-        const d = (i - ci) ** 2 + (j - cj) ** 2;
-        if (d < bestD) {
-          bestD = d;
-          best = [i, j];
-        }
-      }
-    }
-    if (best) return best;
-  }
-  return null;
-}
-
-/** A* on the grid; cells close to islands cost more so cars keep to the middle of the road. */
-function findPath(g: Grid, a: [number, number], b: [number, number]): [number, number][] | null {
-  const N = g.w * g.h;
-  const gScore = new Float32Array(N).fill(Infinity);
-  const from = new Int32Array(N).fill(-1);
-  const closed = new Uint8Array(N);
-  const open: { f: number; k: number }[] = [];
-  const push = (f: number, k: number) => {
-    open.push({ f, k });
-    let c = open.length - 1;
-    while (c > 0) {
-      const p = (c - 1) >> 1;
-      if (open[p].f <= open[c].f) break;
-      [open[p], open[c]] = [open[c], open[p]];
-      c = p;
-    }
-  };
-  const pop = () => {
-    const top = open[0];
-    const last = open.pop()!;
-    if (open.length) {
-      open[0] = last;
-      let c = 0;
-      for (;;) {
-        const l = c * 2 + 1;
-        const r = l + 1;
-        let m = c;
-        if (l < open.length && open[l].f < open[m].f) m = l;
-        if (r < open.length && open[r].f < open[m].f) m = r;
-        if (m === c) break;
-        [open[m], open[c]] = [open[c], open[m]];
-        c = m;
-      }
-    }
-    return top;
-  };
-  const ka = a[1] * g.w + a[0];
-  const kb = b[1] * g.w + b[0];
-  gScore[ka] = 0;
-  push(0, ka);
-  while (open.length) {
-    const { k } = pop();
-    if (closed[k]) continue;
-    closed[k] = 1;
-    if (k === kb) break;
-    const ci = k % g.w;
-    const cj = (k / g.w) | 0;
-    for (let dj = -1; dj <= 1; dj++) {
-      for (let di = -1; di <= 1; di++) {
-        if (!di && !dj) continue;
-        const i = ci + di;
-        const j = cj + dj;
-        if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue;
-        const nk = j * g.w + i;
-        const cl = g.clear[nk];
-        if (cl < 2.0 || closed[nk]) continue;
-        // diagonals must not cut a corner
-        if (di && dj && (g.clear[cj * g.w + i] < 2.0 || g.clear[j * g.w + ci] < 2.0)) continue;
-        const step = di && dj ? 1.414 : 1;
-        const near = cl < 4.5 ? (4.5 - cl) * 2.2 : 0;
-        const ng = gScore[k] + step * (1 + near);
-        if (ng < gScore[nk]) {
-          gScore[nk] = ng;
-          from[nk] = k;
-          push(ng + Math.hypot(i - b[0], j - b[1]), nk);
-        }
-      }
-    }
-  }
-  if (!closed[kb]) return null;
-  const out: [number, number][] = [];
-  for (let k = kb; k !== -1; k = from[k]) out.push([k % g.w, (k / g.w) | 0]);
-  return out.reverse();
-}
-
-/** Thin the cell path into smooth waypoints (every ~3 m, corners rounded). */
-function smooth(cells: [number, number][]): THREE.Vector2[] {
-  const pts = cells.map(([i, j]) => new THREE.Vector2((i + 0.5) * CELL, (j + 0.5) * CELL));
-  // moving average removes the grid staircase
-  const avg = pts.map((p, n) => {
-    let sx = 0;
-    let sz = 0;
-    let c = 0;
-    for (let k = -3; k <= 3; k++) {
-      const q = pts[Math.min(pts.length - 1, Math.max(0, n + k))];
-      sx += q.x;
-      sz += q.y;
-      c++;
-    }
-    return new THREE.Vector2(sx / c, sz / c);
-  });
-  avg[0].copy(pts[0]);
-  avg[avg.length - 1].copy(pts[pts.length - 1]);
-  const out: THREE.Vector2[] = [avg[0]];
-  for (const p of avg) if (p.distanceTo(out[out.length - 1]) >= 2.5) out.push(p);
-  if (out[out.length - 1].distanceTo(avg[avg.length - 1]) > 0.2) out.push(avg[avg.length - 1]);
-  return out;
-}
-
-/** The whole loop: zebra (stop) -> junction -> snake -> 90 turns -> railway (stop) -> accel -> finish (stop) -> back. */
-function buildRoute(meta: AutodromeMeta, course: Course): { path: THREE.Vector2[]; stops: Stop[] } | null {
-  const g = buildGrid(meta, course);
-  const mid = (r: { x0: number; z0: number; x1: number; z1: number }): [number, number] => [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
-  const nose = 2.4;
-  const anchors: { at: [number, number]; stop?: number }[] = [
-    { at: [(course.zebra.x0 + course.zebra.x1) / 2, course.zebraLine + 0.5 + nose], stop: 3 },
-    { at: mid(course.cross) },
-    { at: mid(course.snake) },
-    { at: mid(course.turns90) },
-    { at: [course.railLine + 0.5 + nose, (course.rail.z0 + course.rail.z1) / 2], stop: 3 },
-    { at: mid(course.accel) },
-    { at: mid(course.emergency) },
-    { at: [(course.finish.x0 + course.finish.x1) / 2, course.finishLine - 0.5 - nose], stop: 2.5 },
-  ];
-  const cells: ([number, number] | null)[] = anchors.map((a) => nearestFree(g, a.at[0], a.at[1]));
-  const path: THREE.Vector2[] = [];
-  const stops: Stop[] = [];
-  let prev: [number, number] | null = null;
-  const first = cells.findIndex((c) => c);
-  if (first < 0) return null;
-  const order = [...cells.keys()].filter((i) => cells[i]);
-  // close the loop back to the first anchor
-  order.push(order[0]);
-  for (const idx of order) {
-    const cell = cells[idx]!;
-    if (prev) {
-      const seg = findPath(g, prev, cell);
-      if (seg) {
-        const pts = smooth(seg);
-        path.push(...(path.length ? pts.slice(1) : pts));
-      }
-    } else {
-      path.push(new THREE.Vector2((cell[0] + 0.5) * CELL, (cell[1] + 0.5) * CELL));
-    }
-    const stop = anchors[idx].stop;
-    // the first anchor's stop is served at the END of the lap (the loop closes on it)
-    if (stop && path.length && !(idx === order[0] && !prev)) stops.push({ index: path.length - 1, seconds: stop });
-    prev = cell;
-  }
-  return path.length > 4 ? { path, stops } : null;
+  shadows: boolean;
 }
 
 // ---------------------------------------------------------------- the cars
 
+async function loadRoute(): Promise<Route | null> {
+  try {
+    const raw = JSON.parse(new TextDecoder().decode(await gameFile('traffic_route.json'))) as {
+      path: [number, number][];
+      stops: { i: number; s: number }[];
+      lights: { i: number; a: 'N' | 'S' | 'E' | 'W' }[];
+    };
+    return { path: raw.path.map(([x, z]) => new THREE.Vector2(x, z)), stops: raw.stops, lights: raw.lights };
+  } catch (e) {
+    console.warn('traffic route unavailable', e);
+    return null;
+  }
+}
+
+/** Gives a traffic car the same look as the student's car (matte plastic, tinted glass, satin paint, steering pivots). */
+function prepare(model: THREE.Object3D, profile: VehicleProfile): { tail: THREE.MeshStandardMaterial[] } {
+  const matte = new Map<string, THREE.MeshLambertMaterial>();
+  const tail: THREE.MeshStandardMaterial[] = [];
+  const seen = new Set<THREE.Material>();
+  model.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.frustumCulled = true;
+    const m = mesh.material as THREE.MeshPhysicalMaterial;
+    if (!m || !m.name) return;
+    m.name = m.name.replace(/\.\d{3}$/, '');
+    if (!/^Interior/.test(mesh.name) && /^(TailLamp|Tail|TailLens)$/.test(m.name)) {
+      if (!seen.has(m)) {
+        seen.add(m);
+        m.emissive = new THREE.Color(0xff1a1a);
+        m.emissiveMap = null;
+        m.emissiveIntensity = 0;
+        m.toneMapped = false;
+        tail.push(m);
+      }
+      mesh.castShadow = false;
+      return;
+    }
+    if (/^(Seat|Dash|DashRed|Trim|Grille|Tire|UnderMetal)$/.test(m.name)) {
+      let lm = matte.get(m.name);
+      if (!lm) {
+        lm = new THREE.MeshLambertMaterial({ color: m.color.clone().multiplyScalar(/^(Seat|Dash)$/.test(m.name) ? 0.45 : 1), name: m.name });
+        matte.set(m.name, lm);
+      }
+      mesh.material = lm;
+      return;
+    }
+    if (m.name === 'Paint' && !seen.has(m)) {
+      seen.add(m);
+      m.color.setHex(WHITE);
+      m.metalness = Math.min(m.metalness, 0.25);
+      m.roughness = Math.max(m.roughness, 0.38);
+      m.clearcoat = 0.3;
+      m.clearcoatRoughness = 0.3;
+      m.envMapIntensity = 0.6;
+    }
+    if (m.name === 'Glass') {
+      m.transparent = true;
+      m.opacity = 0.8;
+      m.depthWrite = false;
+      m.envMapIntensity = 0.85;
+      m.roughness = 0.08;
+      mesh.renderOrder = 2;
+      mesh.castShadow = false;
+    } else if (m.name === 'Chrome' || m.name === 'Rim') m.envMapIntensity = 0.9;
+    else if (m.name !== 'Paint' && m.envMapIntensity > 0.8) m.envMapIntensity = 0.8;
+  });
+  // steering pivots exactly like the student's car: the pivot sits on the hub, the wheel spins inside it
+  for (const k of ['fl', 'fr', 'rl', 'rr']) {
+    const w = model.getObjectByName('wheel_' + k);
+    if (!w || !w.parent) continue;
+    const pivot = new THREE.Object3D();
+    pivot.name = 'pivot_' + k;
+    pivot.position.copy(w.position);
+    w.parent.add(pivot);
+    w.position.set(0, 0, 0);
+    pivot.add(w);
+    const cal = model.getObjectByName('caliper_' + k);
+    if (cal) {
+      cal.position.set(0, 0, 0);
+      pivot.add(cal);
+    }
+  }
+  void profile;
+  return { tail };
+}
+
 async function loadModel(profile: VehicleProfile): Promise<Model> {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const buf = await gameFile(`${profile.file}_low.glb`).catch(() => gameFile(`${profile.file}.glb`));
+  const full = `${profile.file}.glb`;
+  const low = `${profile.file}_low.glb`;
+  const buf = await gameFile(lowDevice() && profile.hasLow ? low : full).catch(() => gameFile(full));
   const gltf = await loader.parseAsync(buf, BASE);
   let rig: CarRigJson | null = null;
   try {
@@ -270,22 +183,8 @@ async function loadModel(profile: VehicleProfile): Promise<Model> {
   } catch {
     rig = null;
   }
-  const seen = new Set<THREE.Material>();
-  gltf.scene.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    mesh.castShadow = true;
-    mesh.frustumCulled = true;
-    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const m of mats) {
-      if (seen.has(m)) continue;
-      seen.add(m);
-      const std = m as THREE.MeshStandardMaterial;
-      if (m.name === 'Paint' && std.color) std.color.setHex(WHITE);
-      if (std.envMapIntensity !== undefined && m.name !== 'Glass') std.envMapIntensity = 0.8;
-    }
-  });
-  return { profile: withRig(profile, rig), scene: gltf.scene };
+  const { tail } = prepare(gltf.scene, profile);
+  return { profile: withRig(profile, rig), scene: gltf.scene, tail };
 }
 
 // Rectangle overlap (SAT) between two cars on the ground plane; returns the shortest push for b.
@@ -327,12 +226,23 @@ function overlap(
   return { x: bestAxis[0] * best, z: bestAxis[1] * best };
 }
 
-export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: Course, count = 3): TrafficApi {
+export interface TrafficOptions {
+  count?: number;
+  /** the intersection's signals: cars wait at a red light */
+  signals?: LightController;
+  /** phones: no shadows from the other cars */
+  shadows?: boolean;
+}
+
+export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: Course, opts: TrafficOptions = {}): TrafficApi {
+  void course;
+  const count = Math.min(opts.count ?? 3, TRAFFIC_MODELS.length);
+  const allowShadows = opts.shadows ?? true;
   const group = new THREE.Group();
   group.name = 'traffic';
   scene.add(group);
   let agents: Agent[] = [];
-  let route: { path: THREE.Vector2[]; stops: Stop[] } | null = null;
+  let route: Route | null = null;
   let enabled = false;
   let loading = false;
   let disposed = false;
@@ -342,31 +252,47 @@ export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: C
 
   const spawn = (model: Model, startIdx: number): Agent | null => {
     if (!route) return null;
-    const root = model.scene.clone(true);
-    const wheels = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'].map((n) => root.getObjectByName(n) as THREE.Object3D);
+    const n = route.path.length;
+    const root = model.scene;
+    const wheels = ['pivot_fl', 'pivot_fr', 'pivot_rl', 'pivot_rr'].map((k) => root.getObjectByName(k) as THREE.Object3D);
     wheels.forEach((w) => w && (w.rotation.order = 'YXZ'));
-    group.add(root);
-    const p0 = route.path[startIdx];
-    const p1 = route.path[Math.min(startIdx + 1, route.path.length - 1)];
+    const meshes: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.castShadow !== false) meshes.push(m);
+    });
+    const holder = new THREE.Group();
+    holder.add(root);
+    group.add(holder);
+    const p0 = route.path[startIdx % n];
+    const p1 = route.path[(startIdx + 1) % n];
     const yaw = Math.atan2(-(p1.x - p0.x), -(p1.y - p0.y));
-    const h = half(model.profile);
-    return { root, wheels, profile: model.profile, x: p0.x, z: p0.y, yaw, v: 0, steer: 0, spin: 0, path: route.path, nextIdx: startIdx + 1, stopLeft: 0, done: new Set<number>(), blocked: 0, half: h };
+    return {
+      root: holder, meshes, tail: model.tail, wheels, profile: model.profile, x: p0.x, z: p0.y, yaw, v: 0, steer: 0, spin: 0,
+      nextIdx: (startIdx + 1) % n, stopLeft: 0, served: -1, accel: 0, half: half(model.profile), shadows: false,
+    };
   };
 
   const ensure = async () => {
     if (loading || disposed || agents.length) return;
     loading = true;
     try {
-      route ??= buildRoute(meta, course);
+      route ??= await loadRoute();
       if (!route) return;
-      for (const p of TRAFFIC_MODELS) if (!models.find((m) => m.profile.id === p.id)) models.push(await loadModel(p));
+      for (const p of TRAFFIC_MODELS.slice(0, count)) if (!models.find((m) => m.profile.id === p.id)) models.push(await loadModel(p));
       if (disposed || !enabled) return;
-      // spread the cars along the loop so they never start on top of each other
+      // spread the cars along the loop, never on the student's start spot
       const n = route.path.length;
-      const picks = [0, 1, 2].map((i) => models[(i + Math.floor(Math.random() * 3)) % models.length]);
-      for (let i = 0; i < count; i++) {
-        const idx = Math.floor(((i + 0.5) / count) * (n - 2)) + 1;
-        const a = spawn(picks[i % picks.length], idx);
+      const sx = meta.start.x;
+      const sz = meta.start.y;
+      for (let i = 0; i < models.length; i++) {
+        let idx = Math.floor(((i + 0.5) / models.length) * n);
+        for (let tries = 0; tries < n; tries++) {
+          const p = route.path[idx % n];
+          if (Math.hypot(p.x - sx, p.y - sz) > 16) break;
+          idx += 9;
+        }
+        const a = spawn(models[i], idx % n);
         if (a) agents.push(a);
       }
     } catch (e) {
@@ -376,24 +302,30 @@ export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: C
     }
   };
 
-  const step = (a: Agent, dt: number, others: { x: number; z: number; yaw: number; w: number; f: number; r: number; self: boolean }[]) => {
-    const path = a.path;
-    const L = Math.max(2.2, (a.profile.axleRear - a.profile.axleFront) || 2.6);
+  /** Distance in metres (= points) from index a forward to index b along the loop. */
+  const ahead = (a: number, b: number) => {
+    const n = route!.path.length;
+    return (((b - a) % n) + n) % n;
+  };
+
+  const step = (a: Agent, dt: number, player: PlayerState, pyaw: number, others: Agent[]) => {
+    const r = route!;
+    const path = r.path;
+    const n = path.length;
+    const L = Math.max(2.2, a.profile.axleRear - a.profile.axleFront || 2.6);
     const fx = -Math.sin(a.yaw);
     const fz = -Math.cos(a.yaw);
-    const stops = route!.stops;
-    const pending = (idx: number) => stops.some((st) => st.index === idx && !a.done.has(idx));
-    // pass the points behind us, but never walk past a stop that has not been served
-    while (a.nextIdx < path.length - 1 && !pending(a.nextIdx)) {
-      const px = path[a.nextIdx].x - a.x;
-      const pz = path[a.nextIdx].y - a.z;
-      if (px * fx + pz * fz < 0 || Math.hypot(px, pz) < 2.2) a.nextIdx++;
+    // pass the points behind us
+    for (let k = 0; k < 6; k++) {
+      const p = path[a.nextIdx];
+      const px = p.x - a.x;
+      const pz = p.y - a.z;
+      if (px * fx + pz * fz < 0 || Math.hypot(px, pz) < 1.6) a.nextIdx = (a.nextIdx + 1) % n;
       else break;
     }
-    // aim at a point ahead on the path (never beyond an unserved stop)
-    const look = 3.2 + a.v * 0.45;
-    let ti = a.nextIdx;
-    while (ti < path.length - 1 && !pending(ti) && Math.hypot(path[ti].x - a.x, path[ti].y - a.z) < look) ti++;
+    // aim at a point ahead on the line
+    const look = 3.4 + a.v * 0.5;
+    const ti = (a.nextIdx + Math.round(look)) % n;
     const target = path[ti];
     const rx = target.x - a.x;
     const rz = target.y - a.z;
@@ -401,48 +333,75 @@ export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: C
     const lat = rx * -Math.cos(a.yaw) + rz * Math.sin(a.yaw);
     const kappa = (2 * lat) / d2;
     const steerTo = Math.max(-0.5, Math.min(0.5, Math.atan(L * kappa)));
-    a.steer += (steerTo - a.steer) * Math.min(1, dt * 6);
+    a.steer += (steerTo - a.steer) * Math.min(1, dt * 7);
 
-    // speed: cruise, slower in bends, stop at stop points, keep a gap
-    let vmax = 5.2;
-    const curve = Math.abs(kappa);
-    if (curve > 0.02) vmax = Math.min(vmax, Math.sqrt(2.2 / curve));
-    vmax = Math.max(vmax, 1.6);
-    const stopAt = stops.find((st) => !a.done.has(st.index) && st.index >= a.nextIdx && st.index <= a.nextIdx + 12);
-    if (stopAt) {
-      const sp = path[stopAt.index];
-      const toStop = (sp.x - a.x) * fx + (sp.y - a.z) * fz;
+    // speed: cruise, slower in bends (looking further ahead than we steer), stop where we must, keep a gap
+    let vmax = CRUISE;
+    const bend = path[(a.nextIdx + 8) % n];
+    const bx = bend.x - a.x;
+    const bz = bend.y - a.z;
+    const bd2 = Math.max(bx * bx + bz * bz, 1);
+    const bk = Math.abs((2 * (bx * -Math.cos(a.yaw) + bz * Math.sin(a.yaw))) / bd2);
+    vmax = Math.min(vmax, Math.max(2.2, Math.sqrt(2.6 / Math.max(bk, 0.001))));
+    vmax = Math.min(vmax, Math.max(2.2, Math.sqrt(2.6 / Math.max(Math.abs(kappa), 0.001))));
+
+    const stopAt = (index: number, slack = 0.3) => {
+      const dist = ahead(a.nextIdx, index) + Math.hypot(path[a.nextIdx].x - a.x, path[a.nextIdx].y - a.z) - 0.5;
+      return Math.sqrt(2 * 3.2 * Math.max(0, dist - slack));
+    };
+    // railway crossing (and any other baked stop): halt for the set time, then go
+    for (const st of r.stops) {
+      if (a.served === st.i) continue;
+      const d = ahead(a.nextIdx, st.i);
+      if (d > 14) continue;
       if (a.stopLeft > 0) {
         vmax = 0;
         a.stopLeft -= dt;
         if (a.stopLeft <= 0) {
           a.stopLeft = 0;
-          a.done.add(stopAt.index);
+          a.served = st.i;
         }
-      } else if (toStop < 12) {
-        vmax = Math.min(vmax, Math.sqrt(2 * 3.0 * Math.max(0, toStop - 0.15)) + (toStop < 1.5 ? 0 : 0.6));
-        if (a.v < 0.12 && toStop < 1.8) a.stopLeft = stopAt.seconds;
+      } else {
+        vmax = Math.min(vmax, stopAt(st.i) + (d < 1.5 ? 0 : 0.5));
+        if (a.v < 0.12 && d < 2.2) a.stopLeft = st.s;
+      }
+      break;
+    }
+    if (a.served >= 0 && ahead(a.nextIdx, a.served) > 40 && ahead(a.nextIdx, a.served) < n - 40) a.served = -1;
+    // the red light of the intersection
+    if (opts.signals) {
+      for (const lg of r.lights) {
+        const d = ahead(a.nextIdx, lg.i);
+        if (d > 22) continue;
+        const colour = opts.signals.light(lg.a);
+        if (colour === 'green') continue;
+        const brake = a.v * a.v / (2 * 3.2) + 1;
+        if (colour === 'yellow' && d < brake) continue; // too late to stop: go through
+        vmax = Math.min(vmax, stopAt(lg.i) + (d < 1.2 ? 0 : 0.4));
+        break;
       }
     }
-    let gap = Infinity;
-    for (const o of others) {
-      if (o.self) continue;
-      const ox = o.x - a.x;
-      const oz = o.z - a.z;
-      const ahead = ox * fx + oz * fz;
-      if (ahead <= 0 || ahead > 24) continue;
-      const side = Math.abs(ox * -Math.cos(a.yaw) + oz * Math.sin(a.yaw));
-      if (side > a.half.w + o.w + 0.5) continue;
-      gap = Math.min(gap, ahead - a.half.front - Math.max(o.r, o.f) * 0.9);
-    }
-    if (gap < Infinity) {
-      const room = Math.max(0, gap - 1.2);
-      vmax = Math.min(vmax, Math.sqrt(2 * 4.0 * room));
-      a.blocked = gap < 3 && a.v < 0.2 ? a.blocked + dt : 0;
-    } else a.blocked = 0;
+    // something in our way: another car, or the student, straight ahead in our own lane
+    const brakeDist = (a.v * a.v) / (2 * 3.5) + 4.5;
+    const watch = (ox: number, oz: number, ow: number, back: number, front: number, vOther: number) => {
+      const dx = ox - a.x;
+      const dz = oz - a.z;
+      const along = dx * fx + dz * fz;
+      if (along <= 0 || along > brakeDist + 6) return;
+      const side = Math.abs(dx * -Math.cos(a.yaw) + dz * Math.sin(a.yaw));
+      if (side > a.half.w + ow + 0.15) return;
+      void front;
+      const gap = along - a.half.front - back;
+      vmax = Math.min(vmax, Math.max(0, Math.sqrt(2 * 3.5 * Math.max(0, gap - 1.2))) + Math.max(0, vOther) * 0.5);
+    };
+    watch(player.x, player.z, player.halfW, Math.max(player.rear, player.front) * 0.9, player.front, player.speed);
+    for (const o of others) if (o !== a) watch(o.x, o.z, o.half.w, Math.max(o.half.rear, o.half.front) * 0.9, o.half.front, o.v);
+    void pyaw;
 
-    const acc = vmax > a.v ? 2.0 : 5.0;
-    a.v += Math.max(-acc * dt, Math.min(acc * dt, vmax - a.v));
+    const acc = vmax > a.v ? 2.2 : 5.0;
+    const dv = Math.max(-acc * dt, Math.min(acc * dt, vmax - a.v));
+    a.v += dv;
+    a.accel += (dv / dt - a.accel) * Math.min(1, dt * 4);
     if (a.v < 0.02 && vmax === 0) a.v = 0;
 
     // bicycle model
@@ -451,10 +410,16 @@ export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: C
     a.z += -Math.cos(a.yaw) * a.v * dt;
     a.spin -= (a.v * dt) / Math.max(a.profile.radius, 0.25);
 
-    // end of the lap: the loop closes on the first anchor, so just start counting again
-    if (a.nextIdx >= path.length - 1 && !pending(path.length - 1) && Math.hypot(path[path.length - 1].x - a.x, path[path.length - 1].y - a.z) < 3.5) {
-      a.nextIdx = 1;
-      a.done.clear();
+    // safety net: the body's corners must never be on an island or kerb; if one is, slide back to the line
+    const cx = -Math.cos(a.yaw);
+    const cz = Math.sin(a.yaw);
+    const corners: [number, number][] = [];
+    for (const s of [a.half.front, -a.half.rear]) for (const t of [a.half.w, -a.half.w]) corners.push([a.x + fx * s + cx * t, a.z + fz * s + cz * t]);
+    if (corners.some(([px, pz]) => distToIslands(meta.islands, px, pz) < 0.12)) {
+      const p = path[a.nextIdx];
+      a.x += (p.x - a.x) * 0.25;
+      a.z += (p.y - a.z) * 0.25;
+      a.v = Math.min(a.v, 1.2);
     }
   };
 
@@ -469,15 +434,9 @@ export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: C
       dt = Math.min(dt, 0.05);
       let contact = 0;
       const pyaw = Math.atan2(-player.dx, -player.dz);
-      const others = [
-        { x: player.x, z: player.z, yaw: pyaw, w: player.halfW, f: player.front, r: player.rear, self: false },
-        ...agents.map((o) => ({ x: o.x, z: o.z, yaw: o.yaw, w: o.half.w, f: o.half.front, r: o.half.rear, self: false })),
-      ];
       agents.forEach((a, i) => {
-        // when two cars wait for each other, the one with the lower number yields; "self" skips the car's own entry
-        const view = others.map((o, k) => ({ ...o, self: k === i + 1 }));
-        step(a, dt, view);
-        // soft contact with the player: the AI car slides away, the player only slows a little
+        step(a, dt, player, pyaw, agents);
+        // soft contact with the player: the AI car slides away, the student only slows a little
         const hit = overlap(player.x, player.z, pyaw, { w: player.halfW, f: player.front, r: player.rear }, a.x, a.z, a.yaw, { w: a.half.w, f: a.half.front, r: a.half.rear });
         if (hit) {
           const push = Math.min(Math.hypot(hit.x, hit.z), 0.35);
@@ -487,7 +446,6 @@ export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: C
           a.v = Math.min(a.v, 0.6);
           contact = Math.max(contact, Math.min(1, push / 0.35));
         }
-        // and with the other cars
         agents.forEach((b, j) => {
           if (j <= i) return;
           const h2 = overlap(a.x, a.z, a.yaw, { w: a.half.w, f: a.half.front, r: a.half.rear }, b.x, b.z, b.yaw, { w: b.half.w, f: b.half.front, r: b.half.rear });
@@ -501,17 +459,31 @@ export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: C
           }
         });
         a.root.position.set(a.x, 0, a.z);
-        a.root.rotation.set(0, a.yaw, 0);
+        a.root.rotation.set(-Math.max(-0.03, Math.min(0.03, a.accel * 0.006)), a.yaw, 0, 'YXZ');
+        const dist = Math.hypot(a.x - player.x, a.z - player.z);
+        a.root.visible = dist < SHOW_RANGE;
+        // shadows only for the cars close to the student (three cars with shadows cost a lot on a phone)
+        const wantShadow = allowShadows && dist < SHADOW_RANGE;
+        if (wantShadow !== a.shadows) {
+          a.shadows = wantShadow;
+          for (const m of a.meshes) m.castShadow = wantShadow;
+        }
+        const braking = a.accel < -0.8 || (a.v < 0.1 && a.stopLeft > 0);
+        for (const m of a.tail) m.emissiveIntensity = braking ? 3.5 : 0.25;
         a.wheels.forEach((w, k) => {
           if (!w) return;
-          w.rotation.x = a.spin;
+          const spinner = w.children[0];
+          if (spinner) spinner.rotation.x = a.spin;
           if (k < 2) w.rotation.y = a.steer;
         });
       });
       return { contact };
     },
     debug() {
-      return { cars: agents.map((a) => ({ x: a.x, z: a.z, v: a.v, idx: a.nextIdx, name: a.profile.id })), route: (route?.path ?? []).map((p) => [p.x, p.y] as [number, number]) };
+      return {
+        cars: agents.map((a) => ({ x: a.x, z: a.z, v: a.v, idx: a.nextIdx, name: a.profile.id, uuid: a.root.uuid })),
+        route: (route?.path ?? []).map((p) => [p.x, p.y] as [number, number]),
+      };
     },
     dispose() {
       disposed = true;
@@ -528,4 +500,3 @@ export function createTraffic(scene: THREE.Scene, meta: AutodromeMeta, course: C
   };
   return api;
 }
-

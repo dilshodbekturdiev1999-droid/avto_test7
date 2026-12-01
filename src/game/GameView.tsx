@@ -238,7 +238,7 @@ export default function GameView({
         const course = buildCourse(assets.meta);
         const signals = createLightController(course.cross);
         const lights = buildTrafficLights(gs.scene, course.cross, signals, assets.meta.islands);
-        const trafficCars = createTraffic(gs.scene, assets.meta, course, 3);
+        const trafficCars = createTraffic(gs.scene, assets.meta, course, { count: touch ? 2 : 3, signals, shadows: !touch });
         trafficApi.current = trafficCars;
         if (import.meta.env.DEV) (window as unknown as { __traffic: TrafficApi }).__traffic = trafficCars;
         trafficCars.setEnabled(trafficRef.current);
