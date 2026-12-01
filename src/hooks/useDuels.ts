@@ -4,7 +4,7 @@ import { getTestLang } from '@/lib/testLang';
 import { invokeFunction } from '@/integrations/supabase/functionsClient';
 import { getDeviceId } from '@/lib/deviceId';
 import { safeStorage } from '@/lib/safeStorage';
-import { useUserEvent } from '@/hooks/usePresence';
+import { useSetSearching, useUserEvent } from '@/hooks/usePresence';
 
 // Last-resort fallback only -- the server pushes 'duel_invite'/'duel_updated'
 // the moment something happens (see useUserEvent below), and the list also
@@ -221,18 +221,21 @@ export function useRandomMatch(onMatched: (duelId: string) => void) {
   const [seconds, setSeconds] = useState(0);
   const startedAt = useRef(0);
   const active = useRef(false);
+  const setSearching = useSetSearching();
   const onMatchedRef = useRef(onMatched);
   onMatchedRef.current = onMatched;
 
   const stop = useCallback((leaveQueue: boolean) => {
     const wasActive = active.current;
     active.current = false;
+    setSearching(false); // the radar of everybody online stops showing us as waiting
     if (leaveQueue && wasActive) void callDuels('queue-leave').catch(() => {});
-  }, []);
+  }, [setSearching]);
 
   const start = useCallback(async () => {
     if (active.current) return;
     active.current = true;
+    setSearching(true); // everybody online sees us on the radar as waiting for an opponent
     startedAt.current = Date.now();
     setSeconds(0);
     setState('searching');

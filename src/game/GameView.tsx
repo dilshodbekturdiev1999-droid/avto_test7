@@ -8,7 +8,6 @@ import { loadGameAssets } from './engine/assets';
 import { buildCourse, type Rect } from './engine/course';
 import { createExam, type Approach, type Exam, type ExamFrame, type ExamStatus, type Penalty } from './engine/exam';
 import { buildTrafficLights, createLightController } from './engine/lights';
-import { createTraffic, type TrafficApi } from './engine/traffic';
 import { createPhysics, initRapier, type DriveInput, type Gear } from './engine/physics';
 import { buildScene, type MirrorRect } from './engine/scene';
 import { createSkids } from './engine/skids';
@@ -16,7 +15,7 @@ import { EngineSound } from './engine/sound';
 import { VEHICLES, withRig } from './engine/vehicles';
 import { gameFile, lowDevice } from './engine/preload';
 import ResultScreen from './ui/ResultScreen';
-import { COLORS, saveTraffic, type GameSetup } from './ui/SetupScreen';
+import { COLORS, type GameSetup } from './ui/SetupScreen';
 import HandPicker, { loadHand } from './ui/HandPicker';
 
 type CamMode = 'chase' | 'cockpit' | 'top';
@@ -92,15 +91,14 @@ export default function GameView({
   const engineRef = useRef(engineOn);
   const handbrakeRef = useRef(handbrake);
   const [muted, setMuted] = useState(false);
-  const [traffic, setTraffic] = useState<boolean>(() => !!setup.traffic);
-  const trafficRef = useRef(traffic);
-  const trafficApi = useRef<TrafficApi | null>(null);
   const touch = useRef(isTouchDevice()).current;
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight });
   // the one-row button strip (~330 px) meets the gear selector below ~960 px width
   const narrow = vp.w < 960 && !touch;
   const wheelSvgRef = useRef<SVGSVGElement>(null);
+  const brakePedRef = useRef<HTMLDivElement>(null);
+  const gasPedRef = useRef<HTMLDivElement>(null);
   const speedRef = useRef<HTMLDivElement>(null);
   const arcRef = useRef<SVGCircleElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -157,11 +155,6 @@ export default function GameView({
   useEffect(() => {
     camRef.current = cam;
   }, [cam]);
-  useEffect(() => {
-    trafficRef.current = traffic;
-    trafficApi.current?.setEnabled(traffic);
-    saveTraffic(traffic);
-  }, [traffic]);
   useEffect(() => {
     soundRef.current?.setMuted(muted);
   }, [muted]);
@@ -238,10 +231,9 @@ export default function GameView({
         const course = buildCourse(assets.meta);
         const signals = createLightController(course.cross);
         const lights = buildTrafficLights(gs.scene, course.cross, signals, assets.meta.islands);
-        const trafficCars = createTraffic(gs.scene, assets.meta, course, { count: touch ? 2 : 3, signals, shadows: !touch });
-        trafficApi.current = trafficCars;
-        if (import.meta.env.DEV) (window as unknown as { __traffic: TrafficApi }).__traffic = trafficCars;
-        trafficCars.setEnabled(trafficRef.current);
+        // posts are solid: signal poles and the level-crossing masts
+        for (const p of lights.poles) phys.addPole(p.x, p.z, 0.12, 3.4);
+        for (const p of gs.barrierPoles) phys.addPole(p.x, p.z, 0.14, 6);
         let examRun: Exam | null = exam ? createExam(setup.category, course) : null;
         let lastStatus: ExamStatus | null = null;
         if (import.meta.env.DEV) (window as unknown as { __game: unknown }).__game = { gs, phys, input: input.current, course, exam: () => examRun, profile, quality };
@@ -413,6 +405,13 @@ export default function GameView({
             brake: Math.max(inp.brake, k.ArrowDown || k.KeyS || k.Space ? 1 : 0),
             steer: (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0) || inp.steer,
           };
+          // The wheel on the screen turns with the real steering (keyboard too), by as many degrees as the car steers;
+          // the pedals show when W/S/arrows/Space are held. A finger on the wheel keeps its own angle.
+          if (!wheelDrag.current && inp.steer === 0 && wheelSvgRef.current) {
+            wheelSvgRef.current.style.transform = `rotate(${(-phys.steerAngle() / profile.maxSteer) * (Math.PI * 1.5)}rad)`;
+          }
+          if (brakePedRef.current) brakePedRef.current.dataset.on = drive.brake > 0.5 ? '1' : '0';
+          if (gasPedRef.current) gasPedRef.current.dataset.on = drive.throttle > 0.5 ? '1' : '0';
 
           if (!pausedRef.current) {
             acc += dt;
@@ -445,21 +444,6 @@ export default function GameView({
               signals.update(dt, { x: cp.x, z: cp.z, dx: fw.x / fl, dz: fw.z / fl });
             }
             lights.update();
-            {
-              // other cars: they follow the course, keep their distance and slide away when touched
-              const rp = gs.car.root.position;
-              const rf = tmpV.set(0, 0, -1).applyQuaternion(gs.car.root.quaternion);
-              const rl = Math.hypot(rf.x, rf.z) || 1;
-              const tr = trafficCars.update(dt, {
-                x: rp.x, z: rp.z, dx: rf.x / rl, dz: rf.z / rl, speed: phys.speedKmh() / 3.6,
-                halfW: profile.halfWidth, front: -profile.bumperFront, rear: profile.bumperRear,
-              });
-              if (tr.contact > 0) {
-                const lv = phys.chassis.linvel();
-                phys.chassis.setLinvel({ x: lv.x * 0.985, y: lv.y, z: lv.z * 0.985 }, true);
-              }
-            }
-
             // Engine stall (exam): pulling away on the parking brake, or from rest in 2nd gear.
             if (exam && engineRef.current) {
               const kmhNow = Math.abs(phys.speedKmh());
@@ -565,7 +549,10 @@ export default function GameView({
           // Camera.
           const mode = camRef.current;
           if (mode !== lastCam) {
-            for (const g of gs.car.glass) g.opacity = mode === 'cockpit' ? 0.18 : 0.8;
+            for (const g of gs.car.glass) {
+              g.opacity = mode === 'cockpit' ? 0.18 : 0.8;
+              g.envMapIntensity = mode === 'cockpit' ? 0.3 : 2.0; // reflections of the surroundings in the windows
+            }
             camInit = false;
             lookYaw = 0;
             lookPitch = 0;
@@ -582,6 +569,7 @@ export default function GameView({
             tmpQ.setFromEuler(tmpE.set(lookPitch * 0.6 - 0.05, lookYaw, 0, 'YXZ'));
             gs.camera.quaternion.copy(gs.car.root.quaternion).multiply(tmpQ);
             gs.camera.fov = fovFor(72);
+            gs.camera.near = 0.08;
           } else {
             const heading = yaw + lookYaw;
             // Phone (touch): the car is closer and bigger, and sits in the upper-middle of the picture so the
@@ -600,6 +588,7 @@ export default function GameView({
             camLook.set(tr.x - Math.sin(yaw) * (ph ? 3.0 : 2.5), tr.y + (ph ? -0.9 : 0.9), tr.z - Math.cos(yaw) * (ph ? 3.0 : 2.5));
             gs.camera.lookAt(camLook);
             gs.camera.fov = fovFor((ph ? 50 : 55) + Math.min(Math.abs(kmh) * 0.12, 6));
+            gs.camera.near = 0.3;
           }
           if (import.meta.env.DEV) {
             // screenshot scripts: window.__cam = { p: [x,y,z], l: [x,y,z], fov }
@@ -744,8 +733,6 @@ export default function GameView({
           el.removeEventListener('pointerdown', onDown);
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
-          trafficCars.dispose();
-          trafficApi.current = null;
           skids.dispose();
           sound.dispose();
           phys.dispose();
@@ -860,7 +847,7 @@ export default function GameView({
           {/* Top bar */}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between pt-[max(0.6rem,env(safe-area-inset-top))]" style={{ paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
             <div className="pointer-events-auto flex items-start gap-2">
-              <button onClick={onExit} className={`${roundBtn} ${panel}`} aria-label="Orqaga">
+              <button onClick={onExit} className={`${roundBtn} ${panel}`} aria-label={t('Орқага', 'Назад')}>
                 <ArrowLeft className="h-5 w-5" />
               </button>
               <canvas ref={miniRef} width={92} height={106} className="h-[80px] w-[70px] rounded-2xl border-2 border-white shadow-[0_2px_12px_rgba(15,23,42,0.22)]" />
@@ -885,7 +872,7 @@ export default function GameView({
                 <circle ref={arcRef} cx="50" cy="50" r="44" fill="none" stroke={BLUE} strokeWidth="6" strokeDasharray="0 400" strokeLinecap="round" />
               </svg>
               <div ref={speedRef} className="text-[22px] font-semibold tabular-nums leading-none">0</div>
-              <div className="mt-0.5 text-[9px] text-slate-500">km/soat</div>
+              <div className="mt-0.5 text-[9px] text-slate-500">{t('км/соат', 'км/ч')}</div>
             </div>
             )}
 
@@ -898,10 +885,10 @@ export default function GameView({
                   {t('Жарима', 'Штраф')} <span ref={penRef} className="tabular-nums">0</span>
                 </div>
               )}
-              <button onClick={() => setCam((c) => (c === 'chase' ? 'cockpit' : c === 'cockpit' ? 'top' : 'chase'))} className={`${roundBtn} ${panel}`} aria-label="Kamera">
+              <button onClick={() => setCam((c) => (c === 'chase' ? 'cockpit' : c === 'cockpit' ? 'top' : 'chase'))} className={`${roundBtn} ${panel}`} aria-label={t('Камера', 'Камера')}>
                 <Camera className="h-5 w-5" />
               </button>
-              <button onClick={() => setMenu(true)} className={`${roundBtn} ${panel}`} aria-label="Menu">
+              <button onClick={() => setMenu(true)} className={`${roundBtn} ${panel}`} aria-label={t('Меню', 'Меню')}>
                 <Menu className="h-5 w-5" />
               </button>
             </div>
@@ -989,9 +976,9 @@ export default function GameView({
           <div className={`absolute left-1/2 flex -translate-x-1/2 items-center ${touch ? 'gap-1' : 'gap-1.5'} ${narrow ? 'flex-col' : ''}`} style={{ bottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
             <div className="flex gap-1.5">
               {([
-                { key: 'belt', on: belt, icon: <BeltIcon className="h-5 w-5" />, act: () => setBelt((v) => !v), label: 'Kamar', kind: 'blue' as const },
-                { key: 'engine', on: engineOn, icon: <KeyRound className="h-5 w-5" />, act: () => setEngineOn((v) => !v), label: 'Dvigatel', kind: 'blue' as const },
-                { key: 'hand', on: handbrake, icon: <CircleParking className="h-5 w-5" />, act: () => setHandbrake((v) => !v), label: "Qo'l tormozi", kind: 'red' as const },
+                { key: 'belt', on: belt, icon: <BeltIcon className="h-5 w-5" />, act: () => setBelt((v) => !v), label: t('Камар', 'Ремень'), kind: 'blue' as const },
+                { key: 'engine', on: engineOn, icon: <KeyRound className="h-5 w-5" />, act: () => setEngineOn((v) => !v), label: t('Двигатель', 'Двигатель'), kind: 'blue' as const },
+                { key: 'hand', on: handbrake, icon: <CircleParking className="h-5 w-5" />, act: () => setHandbrake((v) => !v), label: t('Қўл тормози', 'Ручник'), kind: 'red' as const },
               ]).map((b) => (
                 <button key={b.key} onClick={() => { soundRef.current?.unlock(); b.act(); }} aria-label={b.label} className={`${touch ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
                   {b.icon}
@@ -1001,10 +988,10 @@ export default function GameView({
             {!narrow && !(touch && vp.w < 800) && <div className="mx-0.5 h-7 w-px bg-white/70" />}
             <div className="flex gap-1.5">
               {([
-                { key: 'mirrors', on: mirrors, icon: <FlipHorizontal2 className="h-5 w-5" />, act: () => setMirrors((v) => !v), label: "Ko'zgu", kind: 'blue' as const },
-                { key: 'left', on: signal === -1 && !hazard, icon: <ArrowBigLeft className="h-5 w-5" />, act: () => { setHazard(false); setSignalState((v) => (v === -1 ? 0 : -1)); }, label: 'Chap', kind: 'amber' as const },
-                { key: 'hazard', on: hazard, icon: <TriangleAlert className="h-5 w-5" />, act: () => { setHazard((v) => !v); setSignalState(0); }, label: 'Avariya', kind: 'red' as const },
-                { key: 'right', on: signal === 1 && !hazard, icon: <ArrowBigRight className="h-5 w-5" />, act: () => { setHazard(false); setSignalState((v) => (v === 1 ? 0 : 1)); }, label: "O'ng", kind: 'amber' as const },
+                { key: 'mirrors', on: mirrors, icon: <FlipHorizontal2 className="h-5 w-5" />, act: () => setMirrors((v) => !v), label: t('Кўзгу', 'Зеркала'), kind: 'blue' as const },
+                { key: 'left', on: signal === -1 && !hazard, icon: <ArrowBigLeft className="h-5 w-5" />, act: () => { setHazard(false); setSignalState((v) => (v === -1 ? 0 : -1)); }, label: t('Чап', 'Влево'), kind: 'amber' as const },
+                { key: 'hazard', on: hazard, icon: <TriangleAlert className="h-5 w-5" />, act: () => { setHazard((v) => !v); setSignalState(0); }, label: t('Авария', 'Аварийка'), kind: 'red' as const },
+                { key: 'right', on: signal === 1 && !hazard, icon: <ArrowBigRight className="h-5 w-5" />, act: () => { setHazard(false); setSignalState((v) => (v === 1 ? 0 : 1)); }, label: t('Ўнг', 'Вправо'), kind: 'amber' as const },
               ]).map((b) => (
                 <button key={b.key} onClick={() => { soundRef.current?.unlock(); b.act(); }} aria-label={b.label} className={`${touch ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
                   {b.icon}
@@ -1029,17 +1016,17 @@ export default function GameView({
 
           {/* Pedals */}
           <div className={`absolute bottom-3 flex items-end gap-3 ${hand === 'right' ? 'flex-row-reverse' : ''}`} style={{ [padSide]: `max(1rem, env(safe-area-inset-${padSide}))`, marginBottom: 'env(safe-area-inset-bottom)' }}>
-            <div {...pedal('brake')} className="group flex flex-col items-center" style={{ touchAction: 'none' }}>
-              <div className={`flex h-[78px] w-[84px] flex-col justify-evenly rounded-2xl px-3 transition-transform group-active:scale-95 ${panel}`}>
-                {[0, 1, 2, 3].map((i) => <div key={i} className="h-1.5 rounded-full bg-slate-300 group-active:bg-red-400" />)}
+            <div {...pedal('brake')} ref={brakePedRef} className="group flex flex-col items-center" style={{ touchAction: 'none' }}>
+              <div className={`flex h-[78px] w-[84px] flex-col justify-evenly rounded-2xl px-3 transition-transform group-active:scale-95 group-data-[on=1]:scale-95 ${panel}`}>
+                {[0, 1, 2, 3].map((i) => <div key={i} className="h-1.5 rounded-full bg-slate-300 group-active:bg-red-400 group-data-[on=1]:bg-red-400" />)}
               </div>
               <div className="mt-1 text-[10px] font-semibold text-white drop-shadow">{t('Тормоз', 'Тормоз')}</div>
             </div>
-            <div {...pedal('throttle')} className="group flex flex-col items-center" style={{ touchAction: 'none' }}>
-              <div className={`flex h-[112px] w-[60px] flex-col justify-evenly rounded-2xl px-3 transition-transform group-active:scale-95 ${panel}`}>
-                {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="h-1.5 rounded-full bg-slate-300 group-active:bg-blue-500" />)}
+            <div {...pedal('throttle')} ref={gasPedRef} className="group flex flex-col items-center" style={{ touchAction: 'none' }}>
+              <div className={`flex h-[112px] w-[60px] flex-col justify-evenly rounded-2xl px-3 transition-transform group-active:scale-95 group-data-[on=1]:scale-95 ${panel}`}>
+                {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="h-1.5 rounded-full bg-slate-300 group-active:bg-blue-500 group-data-[on=1]:bg-blue-500" />)}
               </div>
-              <div className="mt-1 text-[10px] font-semibold text-white drop-shadow">Gaz</div>
+              <div className="mt-1 text-[10px] font-semibold text-white drop-shadow">{t('Газ', 'Газ')}</div>
             </div>
           </div>
         </>
@@ -1071,7 +1058,7 @@ export default function GameView({
                       onClick={() => setColorHex(c.hex)}
                       className="h-10 w-10 rounded-full border border-slate-200"
                       style={{ background: `#${c.hex.toString(16).padStart(6, '0')}`, boxShadow: colorHex === c.hex ? `0 0 0 3px #fff, 0 0 0 5px ${BLUE}` : undefined }}
-                      aria-label={c.name}
+                      aria-label={t(c.uz, c.ru)}
                     />
                   ))}
                 </div>
@@ -1093,18 +1080,6 @@ export default function GameView({
                 {t('Қайта бошлаш', 'Заново')}
               </button>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={traffic}
-              onClick={() => setTraffic((v) => !v)}
-              className="mb-4 flex w-full items-center justify-between gap-3 rounded-2xl bg-slate-100 px-4 py-3 text-left text-sm font-semibold"
-            >
-              <span>{t('Йўлдаги машиналар', 'Машины на трассе')}</span>
-              <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${traffic ? 'bg-[#2563EB]' : 'bg-slate-300'}`}>
-                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${traffic ? 'left-[1.375rem]' : 'left-0.5'}`} />
-              </span>
-            </button>
             <p className="mb-2 text-sm text-slate-500">{t('Бошқарув', 'Управление')}</p>
             <div className="mb-4">
               <HandPicker value={hand} onChange={setHand} compact />

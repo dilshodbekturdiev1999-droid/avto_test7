@@ -18,12 +18,15 @@ export interface OnlinePeer {
   id: string;
   login: string;
   avatar: string | null;
+  /** pressed "find an opponent" and is waiting in the queue right now */
+  searching?: boolean;
 }
 
 const PresenceContext = createContext<Set<string>>(new Set());
 // Who is online, with the name and picture each client shares through the same presence
 // channel (no extra queries: the data rides on the realtime socket that is already open).
 const PeersContext = createContext<OnlinePeer[]>([]);
+const SearchingContext = createContext<(on: boolean) => void>(() => {});
 const UserEventsContext = createContext<{ on: (event: UserEvent, cb: EventListener) => () => void }>({
   on: () => () => {},
 });
@@ -49,6 +52,26 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
   const [peers, setPeers] = useState<OnlinePeer[]>([]);
   const [userId, setUserId] = useState<string | null>(() => safeStorage.getItem('user_id'));
   const listenersRef = useRef<Map<UserEvent, Set<EventListener>>>(new Map());
+  // what we share about ourselves on the presence channel; `searching` is flipped while waiting for an opponent
+  const presenceChannel = useRef<ReturnType<typeof functionsSupabase.channel> | null>(null);
+  const searchingRef = useRef(false);
+  const trackPayload = useCallback(
+    () => ({
+      online_at: new Date().toISOString(),
+      login: safeStorage.getItem('login') ?? '',
+      avatar: safeStorage.getItem('avatar_url') ?? null,
+      searching: searchingRef.current,
+    }),
+    [],
+  );
+  const setSearching = useCallback(
+    (on: boolean) => {
+      if (searchingRef.current === on) return;
+      searchingRef.current = on;
+      void presenceChannel.current?.track(trackPayload()).catch(() => {});
+    },
+    [trackPayload],
+  );
 
   // Track the logged-in user id from localStorage so presence starts
   // broadcasting right after login and stops after logout — without a full
@@ -79,13 +102,14 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     });
 
     channel.on('presence', { event: 'sync' }, () => {
-      const state = channel.presenceState() as Record<string, { login?: string; avatar?: string | null }[]>;
+      const state = channel.presenceState() as Record<string, { login?: string; avatar?: string | null; searching?: boolean }[]>;
       setOnlineIds(new Set(Object.keys(state)));
       setPeers(
         Object.entries(state).map(([id, metas]) => ({
           id,
           login: metas[0]?.login || '···',
           avatar: metas[0]?.avatar ?? null,
+          searching: !!metas[0]?.searching,
         })),
       );
     });
@@ -101,13 +125,10 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
       });
     }
 
+    presenceChannel.current = channel;
     channel.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
-        await channel.track({
-          online_at: new Date().toISOString(),
-          login: safeStorage.getItem('login') ?? '',
-          avatar: safeStorage.getItem('avatar_url') ?? null,
-        });
+        await channel.track(trackPayload());
       }
     });
 
@@ -126,10 +147,11 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     });
 
     return () => {
+      presenceChannel.current = null;
       functionsSupabase.removeChannel(channel);
       functionsSupabase.removeChannel(userChannel);
     };
-  }, [userId]);
+  }, [userId, trackPayload]);
 
   // Stable across renders: a presence 'sync' (any student anywhere going
   // online/offline) re-renders this provider, and a fresh { on } object used
@@ -147,7 +169,9 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
   return (
     <PresenceContext.Provider value={onlineIds}>
       <PeersContext.Provider value={peers}>
-        <UserEventsContext.Provider value={events}>{children}</UserEventsContext.Provider>
+        <SearchingContext.Provider value={setSearching}>
+          <UserEventsContext.Provider value={events}>{children}</UserEventsContext.Provider>
+        </SearchingContext.Provider>
       </PeersContext.Provider>
     </PresenceContext.Provider>
   );
@@ -155,6 +179,11 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
 
 export function useOnlinePeers(): OnlinePeer[] {
   return useContext(PeersContext);
+}
+
+/** Tell everybody online whether we are waiting for an opponent (shown on their radar). */
+export function useSetSearching(): (on: boolean) => void {
+  return useContext(SearchingContext);
 }
 
 export function useOnlineUsers(): Set<string> {

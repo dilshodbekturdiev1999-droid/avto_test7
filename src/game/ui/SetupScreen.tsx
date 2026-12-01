@@ -13,35 +13,18 @@ export interface GameSetup {
   vehicleId: string;
   color: number | null;
   mode: GameMode;
-  /** other cars (white Cobalt / Malibu / Tracker) drive the course too */
-  traffic?: boolean;
 }
 
 export const COLORS = [
-  { name: 'Oq', hex: 0xeeeeea },
-  { name: 'Qora', hex: 0x0d0e10 },
-  { name: 'Kumush', hex: 0x9ea3aa },
-  { name: 'Qizil', hex: 0x8e0d16 },
-  { name: "Ko'k", hex: 0x173a7a },
-  { name: 'Kulrang', hex: 0x4a4f57 },
+  { name: 'Oq', uz: 'Оқ', ru: 'Белый', hex: 0xeeeeea },
+  { name: 'Qora', uz: 'Қора', ru: 'Чёрный', hex: 0x0d0e10 },
+  { name: 'Kumush', uz: 'Кумуш', ru: 'Серебристый', hex: 0x9ea3aa },
+  { name: 'Qizil', uz: 'Қизил', ru: 'Красный', hex: 0x8e0d16 },
+  { name: "Ko'k", uz: 'Кўк', ru: 'Синий', hex: 0x173a7a },
+  { name: 'Kulrang', uz: 'Кулранг', ru: 'Серый', hex: 0x4a4f57 },
 ];
 
 const BLUE = '#2563EB';
-const TRAFFIC_KEY = 'avtodrom_traffic';
-export const loadTraffic = (): boolean => {
-  try {
-    return localStorage.getItem(TRAFFIC_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-export const saveTraffic = (on: boolean) => {
-  try {
-    localStorage.setItem(TRAFFIC_KEY, on ? '1' : '0');
-  } catch {
-    /* private mode: the choice just is not remembered */
-  }
-};
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const card = 'rounded-[20px] bg-white text-left shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-shadow';
 const ring = (on: boolean) => (on ? { boxShadow: `0 0 0 2px ${BLUE}` } : undefined);
@@ -54,7 +37,6 @@ export default function SetupScreen({ initial, onStart, onBack }: { initial: Gam
   const [color, setColor] = useState<number | null>(initial?.color ?? VEHICLES[0].defaultColor);
   const [mode, setMode] = useState<GameMode>(initial?.mode ?? 'exam');
   const [hand, setHand] = useState(loadHand);
-  const [traffic, setTraffic] = useState<boolean>(() => initial?.traffic ?? loadTraffic());
   const cars = VEHICLES.filter((v) => v.category === category);
   const car = cars.find((v) => v.id === vehicleId) ?? cars[0];
   // car pictures first (tiny), then the game files while the player is still choosing
@@ -78,7 +60,7 @@ export default function SetupScreen({ initial, onStart, onBack }: { initial: Gam
     <div className="absolute inset-0 overflow-y-auto bg-[#f2f4f7] text-slate-900">
       <div className="mx-auto w-full max-w-3xl px-4 pb-8" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
         <div className="mb-5 flex items-center gap-3">
-          <button onClick={onBack} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.08)]" aria-label="Orqaga">
+          <button onClick={onBack} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.08)]" aria-label={t('Орқага', 'Назад')}>
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div>
@@ -112,27 +94,6 @@ export default function SetupScreen({ initial, onStart, onBack }: { initial: Gam
                 <div className="mt-0.5 text-xs text-slate-500">{t('Жаримасиз, машқларни бемалол ўрганинг', 'Без штрафов, тренируйтесь спокойно')}</div>
               </button>
             </div>
-
-            <p className="mb-2 mt-5 text-[13px] font-medium text-slate-500">{t('Йўлдаги машиналар', 'Машины на трассе')}</p>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={traffic}
-              onClick={() => {
-                setTraffic(!traffic);
-                saveTraffic(!traffic);
-              }}
-              className={`${card} flex w-full items-center justify-between gap-3 px-4 py-3.5`}
-              style={ring(traffic)}
-            >
-              <span>
-                <span className="block font-semibold">{t('Машиналар қўшиш', 'Добавить машины')}</span>
-                <span className="mt-0.5 block text-xs text-slate-500">{t('Бошқа машиналар ҳам трассада юради ва имтиҳондан ўтади', 'Другие машины тоже едут по трассе и проходят тест')}</span>
-              </span>
-              <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${traffic ? 'bg-[#2563EB]' : 'bg-slate-300'}`}>
-                <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${traffic ? 'left-[1.375rem]' : 'left-0.5'}`} />
-              </span>
-            </button>
 
             <p className="mb-2 mt-5 text-[13px] font-medium text-slate-500">{t('Бошқарув', 'Управление')}</p>
             <HandPicker value={hand} onChange={setHand} />
@@ -177,7 +138,7 @@ export default function SetupScreen({ initial, onStart, onBack }: { initial: Gam
                       onClick={() => setColor(c.hex)}
                       className="h-9 w-9 rounded-full border border-slate-200"
                       style={{ background: hex(c.hex), boxShadow: color === c.hex ? `0 0 0 3px #f2f4f7, 0 0 0 5px ${BLUE}` : undefined }}
-                      aria-label={c.name}
+                      aria-label={t(c.uz, c.ru)}
                     />
                   ))}
                 </div>
@@ -189,7 +150,7 @@ export default function SetupScreen({ initial, onStart, onBack }: { initial: Gam
         {/* phones: the start button stays on screen while the options scroll */}
         <div className="sticky bottom-0 -mx-4 mt-4 bg-gradient-to-t from-[#f2f4f7] via-[#f2f4f7] to-transparent px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3">
         <button
-          onClick={() => { primeAudio(); if (car) onStart({ category, vehicleId: car.id, color: car.defaultColor === null ? null : color, mode, traffic }); }}
+          onClick={() => { primeAudio(); if (car) onStart({ category, vehicleId: car.id, color: car.defaultColor === null ? null : color, mode }); }}
           className="h-14 w-full rounded-2xl text-base font-semibold text-white shadow-[0_6px_18px_rgba(37,99,235,0.35)] active:scale-[0.99]"
           style={{ background: BLUE }}
         >

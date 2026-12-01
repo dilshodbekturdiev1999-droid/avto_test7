@@ -268,6 +268,26 @@ export async function getBundledRandomQuestions(count: number, lang: TestLang): 
   return pool.slice(0, count);
 }
 
+/** All questions of one random topic, shuffled (a tournament round: the topic is random, its size does not matter). */
+export async function getBundledRandomTopicQuestions(lang: TestLang): Promise<QuestionWithImage[]> {
+  const all = await getBundledAllQuestions(lang);
+  const byTopic = new Map<string, QuestionWithImage[]>();
+  for (const e of all) {
+    if (e.question.answers.length === 0) continue;
+    const list = byTopic.get(e.topicId) ?? [];
+    list.push(e.question);
+    byTopic.set(e.topicId, list);
+  }
+  const topics = [...byTopic.values()];
+  if (topics.length === 0) return [];
+  const pool = [...topics[Math.floor(Math.random() * topics.length)]];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool;
+}
+
 /** Lessons a trial (7-day) student may use: all of them (the paid-only parts are 1200+, tournament, Avtodrom, 50/100/200 final test). */
 export async function trialAllowedLessonIds(): Promise<Set<string>> {
   const idx = await bankIndex();

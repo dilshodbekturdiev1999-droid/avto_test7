@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from './assets';
 import { rebuildBarriers } from './barrier';
+import { buildInterior } from './interior';
 import { buildTrees } from './trees';
 import { COBALT, type VehicleProfile } from './vehicles';
 import { gameFile } from './preload';
@@ -43,6 +44,8 @@ export interface GameScene {
   camera: THREE.PerspectiveCamera;
   car: CarRig;
   staticRoot: THREE.Object3D;
+  /** feet of the level-crossing masts, for the solid posts in physics */
+  barrierPoles: { x: number; z: number }[];
   fieldImage: CanvasImageSource | null;
   followSun(x: number, z: number): void;
   /** Render the main view and, when rects are given, both side mirrors. */
@@ -134,6 +137,32 @@ function grainTexture(kind: 'asphalt' | 'grass') {
   return t;
 }
 
+/** The bridge (estakada) deck: the very same asphalt colour and grain as the road (unlit, like the ground),
+ *  so the deck and the road around it are one colour. */
+function deckMaterial(detail: THREE.Texture, strength: number) {
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.detailMap = { value: detail };
+    sh.uniforms.detailStrength = { value: strength };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWPos;`)
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+vWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D detailMap;
+uniform float detailStrength;
+varying vec3 vWPos;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  vec3 asph = vec3(0.156, 0.153, 0.18);
+  vec2 duv = (vec2(vWPos.x, vWPos.z) / 4.0);
+  float fadeD = 1.0 - smoothstep(22.0, 80.0, length(cameraPosition - vWPos));
+  diffuseColor.rgb = asph * mix(vec3(1.0), texture2D(detailMap, duv).rgb * 2.0, detailStrength * fadeD);`);
+  };
+  return m;
+}
+
 /**
  * Baked surface (unlit) with a tiled grain multiplied on top for close range.
  * kind 'asphalt': road paint is redrawn crisp from the bake (a threshold on the
@@ -166,10 +195,12 @@ vWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
   float edge = clamp(smoothstep(0.19, 0.26, mn) + smoothstep(0.06, 0.12, yl) * step(0.2, bk.r), 0.0, 1.0);
   vec3 asph = vec3(0.156, 0.153, 0.18);
   vec3 col = mix(bk, asph, edge);
-  col = mix(col, vec3(0.86, 0.86, 0.84), mw);
+  col = mix(col, vec3(0.93, 0.93, 0.91), mw);
   col = mix(col, vec3(0.80, 0.58, 0.07), my);
   float paint = max(mw, my);
-  diffuseColor.rgb = col * mix(vec3(1.0), texture2D(detailMap, vMapUv * detailRepeat).rgb * 2.0, detailStrength * (1.0 - 0.6 * paint));
+  // the grain fades out with distance: far away it only shimmers (the ground seems to shake while driving)
+  float fadeD = 1.0 - smoothstep(22.0, 80.0, length(cameraPosition - vWPos));
+  diffuseColor.rgb = col * mix(vec3(1.0), texture2D(detailMap, vMapUv * detailRepeat).rgb * 2.0, detailStrength * fadeD * (1.0 - 0.6 * paint));
   // sheen: sky reflection rises at grazing angles; a soft sun glint
   vec3 V = normalize(cameraPosition - vWPos);
   float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
@@ -181,7 +212,8 @@ vWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
   vec3 g = diffuseColor.rgb;
   float l = dot(g, vec3(0.299, 0.587, 0.114));
   g = mix(vec3(l), g, 0.78) * vec3(0.86, 0.9, 0.82);
-  diffuseColor.rgb = g * mix(vec3(1.0), texture2D(detailMap, vMapUv * detailRepeat).rgb * 2.0, detailStrength);`;
+  float fadeD = 1.0 - smoothstep(22.0, 80.0, length(cameraPosition - vWPos));
+  diffuseColor.rgb = g * mix(vec3(1.0), texture2D(detailMap, vMapUv * detailRepeat).rgb * 2.0, detailStrength * fadeD);`;
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
@@ -242,6 +274,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   renderer.toneMapping = THREE.NeutralToneMapping; // keeps colours vivid and bright
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = quality !== 'low';
+  renderer.localClippingEnabled = true; // the Malibu's flat inner hull is cut away where our own dashboard stands
   renderer.shadowMap.type = THREE.PCFShadowMap;
   canvasHost.appendChild(renderer.domElement);
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';
@@ -310,6 +343,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   const grassRepeat = new THREE.Vector2(meta.width / 2.0, meta.depth / 2.0);
   let asphaltMat: THREE.Material | null = null;
   let grassMat: THREE.Material | null = null;
+  let deckMat: THREE.Material | null = null;
   staticRoot.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -339,12 +373,9 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     }
     if (mat.map) mat.map.anisotropy = Math.min(maxAniso, 4);
     if (mat.name === 'RampDeck') {
-      // the deck reuses the grey grain texture; tint it to asphalt and tile it
-      mat.color.setRGB(0.36, 0.36, 0.37);
-      if (mat.map) {
-        mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping;
-        mat.map.repeat.set(0.75, 0.75);
-      }
+      deckMat ??= deckMaterial(asphaltGrain, 0.4);
+      mesh.material = deckMat;
+      mesh.castShadow = false;
     }
     if (mat.name === 'Curb' && !kerbs.includes(mat)) {
       // Painted kerbs stay bright and readable even in shade.
@@ -415,7 +446,8 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   });
   scene.add(staticRoot);
   // level-crossing barriers rebuilt in place (the map's arm floated beside its post)
-  rebuildBarriers(staticRoot, scene);
+  const barrierPoles: { x: number; z: number }[] = [];
+  rebuildBarriers(staticRoot, scene, (x, z) => barrierPoles.push({ x, z }));
 
   // Realtime car shadow onto the baked asphalt.
   const W = meta.width;
@@ -441,6 +473,24 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
 
   // Car.
   const carRoot = new THREE.Group();
+  // The Malibu model has a featureless black inner hull where the dashboard should be. Inside this box (car space) that
+  // material is clipped away and our own cabin (interior.ts) shows instead. Planes are kept in world space every frame.
+  const hullClip: { local: THREE.Plane[]; world: THREE.Plane[] } | null =
+    profile.id === 'malibu'
+      ? (() => {
+          const [, , ez0] = profile.eye;
+          const b = { x0: -0.8, x1: 0.8, y0: 0.5, y1: 1.07, z0: ez0 - 0.92, z1: ez0 + 1.7 };
+          const local = [
+            new THREE.Plane(new THREE.Vector3(1, 0, 0), -b.x1),
+            new THREE.Plane(new THREE.Vector3(-1, 0, 0), b.x0),
+            new THREE.Plane(new THREE.Vector3(0, 1, 0), -b.y1),
+            new THREE.Plane(new THREE.Vector3(0, -1, 0), b.y0),
+            new THREE.Plane(new THREE.Vector3(0, 0, 1), -b.z1),
+            new THREE.Plane(new THREE.Vector3(0, 0, -1), b.z0),
+          ];
+          return { local, world: local.map((pl) => pl.clone()) };
+        })()
+      : null;
   const model = assets.car.scene;
   const paint: THREE.MeshPhysicalMaterial[] = [];
   const glassMats: THREE.MeshPhysicalMaterial[] = [];
@@ -461,6 +511,10 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     if (!m || !m.name) return;
     // Blender numbers repeated names on export (HeadLamp.001); the rig name is the part before
     m.name = m.name.replace(/\.\d{3}$/, '');
+    if (hullClip && m.name === 'Index_0_1') {
+      m.clippingPlanes = hullClip.world;
+      m.clipIntersection = true;
+    }
     const kind = /^Interior/.test(mesh.name) ? undefined : LAMP_OF[m.name];
     if (kind) {
       if (!lampMats[kind].includes(m)) {
@@ -480,10 +534,19 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     }
     if (/^(Seat|Dash|DashRed|Trim|Grille|Tire|UnderMetal)$/.test(m.name)) {
       // Matte plastics/rubber: no sky glare at grazing angles.
-      let lm = matte.get(m.name);
+      // The cabin (the 'Interior' mesh) gets real interior colours and a soft fill so it never turns into a black hole.
+      const inCabin = /^Interior/.test(mesh.name) && /^(Seat|Dash|DashRed|Trim)$/.test(m.name);
+      const key = m.name + (inCabin ? ':cabin' : '');
+      let lm = matte.get(key);
       if (!lm) {
-        lm = new THREE.MeshLambertMaterial({ color: m.color.clone().multiplyScalar(/^(Seat|Dash)$/.test(m.name) ? 0.45 : 1), name: m.name });
-        matte.set(m.name, lm);
+        if (inCabin) {
+          const hex = m.name === 'Dash' ? 0x3a3d43 : m.name === 'Seat' ? 0x7c7364 : m.name === 'Trim' ? 0x8e9095 : 0;
+          const base = hex ? new THREE.Color(hex) : m.color.clone();
+          lm = new THREE.MeshLambertMaterial({ color: base, emissive: base.clone().multiplyScalar(m.name === 'DashRed' ? 0.3 : 0.4), name: m.name });
+        } else {
+          lm = new THREE.MeshLambertMaterial({ color: m.color.clone().multiplyScalar(/^(Seat|Dash)$/.test(m.name) ? 0.45 : 1), name: m.name });
+        }
+        matte.set(key, lm);
       }
       mesh.material = lm;
       return;
@@ -513,6 +576,16 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     else if (m.name !== 'Glass' && m.name !== 'Paint' && m.envMapIntensity > 0.8) m.envMapIntensity = 0.8;
   });
   carRoot.add(model);
+  // cars whose model has no cabin of its own get one
+  const cabin = buildInterior(profile);
+  if (cabin) carRoot.add(cabin);
+  // Real reflections in the side windows: a small cube map of what is around the car (road, buildings, trees,
+  // sky) is re-rendered every few frames without the car itself and used as the glass's environment.
+  const reflectOn = quality !== 'low';
+  const cubeRT = reflectOn ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
+  const cubeCam = cubeRT ? new THREE.CubeCamera(0.15, 500, cubeRT) : null;
+  if (cubeRT) for (const g of glassMats) { g.envMap = cubeRT.texture; g.envMapIntensity = 2.0; g.reflectivity = 0.9; g.metalness = 0.55; g.color.setHex(0x6f8296); g.roughness = 0.04; }
+  let reflectTick = 0;
   const wheels = ['fl', 'fr', 'rl', 'rr'].map((k, i) => {
     const w = model.getObjectByName('wheel_' + k)!;
     // Re-parent each wheel under a steering pivot so spin and steer compose cleanly:
@@ -612,7 +685,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   const camLocal = new THREE.Vector3();
   const toCam = new THREE.Vector3();
 
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 1200);
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 1200);
 
   // Side mirrors: two cameras on the car looking back, drawn into small viewports.
   const mirrorCams = [-1, 1].map((side) => {
@@ -636,6 +709,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     renderer,
     scene,
     camera,
+    barrierPoles,
     car: {
       root: carRoot,
       glass: glassMats,
@@ -672,6 +746,19 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
       },
     },
     renderFrame(mirrors, mirrorTick) {
+      if (hullClip) {
+        carRoot.updateMatrixWorld(true);
+        hullClip.local.forEach((pl, i) => hullClip.world[i].copy(pl).applyMatrix4(carRoot.matrixWorld));
+      }
+      if (cubeCam && reflectTick++ % 5 === 0) {
+        carRoot.visible = false;
+        cubeCam.position.set(carRoot.position.x, carRoot.position.y + 1.1, carRoot.position.z);
+        const auto0 = renderer.shadowMap.autoUpdate;
+        renderer.shadowMap.autoUpdate = false;
+        cubeCam.update(renderer, scene);
+        renderer.shadowMap.autoUpdate = auto0;
+        carRoot.visible = true;
+      }
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, renderer.domElement.clientWidth, renderer.domElement.clientHeight);
       renderer.render(scene, camera);
@@ -703,6 +790,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
       camera.updateProjectionMatrix();
     },
     dispose() {
+      cubeRT?.dispose();
       envRT.dispose();
       assets.envMap.dispose();
       assets.skyBg.dispose();

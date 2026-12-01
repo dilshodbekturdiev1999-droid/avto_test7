@@ -12,12 +12,11 @@ import { LockedFeature } from '@/components/LockedFeature';
 import { useT } from '@/hooks/useT';
 import { cn, isAnswerCorrect } from '@/lib/utils';
 import { getTestLang } from '@/lib/testLang';
-import { getBundledRandomQuestions, type QuestionWithImage } from '@/lib/offlineContent';
+import { getBundledRandomTopicQuestions, type QuestionWithImage } from '@/lib/offlineContent';
 import { recordAnswer } from '@/features/study/studyState';
 import { botSticker, botThinkSeconds, planBotAnswers, randomBotName, randomPace, type BotMoment } from '@/features/tournament/bots';
 import { StickerLayer, StickerPicker, useStickerFeed } from '@/features/tournament/Reactions';
 
-const TOTAL = 10;
 const QUESTION_MS = 20_000;
 const FEEDBACK_MS = 700;
 const COUNTDOWN_S = 5;
@@ -109,7 +108,7 @@ const BotDuelPage = () => {
     botScoreRef.current = 0;
     playerFinished.current = false;
     botFinished.current = false;
-    getBundledRandomQuestions(TOTAL, getTestLang()).then((list) => {
+    getBundledRandomTopicQuestions(getTestLang()).then((list) => {
       if (cancelled) return;
       list.forEach((q) => {
         if (q.image_url) new Image().src = q.image_url;

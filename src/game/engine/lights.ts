@@ -167,6 +167,7 @@ export function buildTrafficLights(scene: THREE.Scene, box: Rect, ctl: LightCont
   const glowTex = glowTexture();
   const COLORS = { red: 0xff2a14, yellow: 0xffb100, green: 0x14e07a };
   const OFF = { red: 0x2a0a07, yellow: 0x2a1d05, green: 0x062616 };
+  const poles: { x: number; z: number }[] = [];
   const heads: { a: Approach; lamps: Record<'red' | 'yellow' | 'green', { mat: THREE.MeshBasicMaterial; glow: THREE.Sprite }> }[] = [];
 
   // Signals stand on the driver's right, just before the box, facing the approach.
@@ -227,11 +228,14 @@ export function buildTrafficLights(scene: THREE.Scene, box: Rect, ctl: LightCont
     g.position.set(spot.x, 0.15, spot.z);
     g.rotation.y = p.yaw;
     root.add(g);
+    poles.push({ x: spot.x, z: spot.z });
     heads.push({ a: p.a, lamps });
   }
   scene.add(root);
   const on = new THREE.Color();
   return {
+    /** where the signal poles stand (the car cannot drive through them) */
+    poles,
     update() {
       const blinkOn = ctl.blinkOn();
       for (const h of heads) {

@@ -1,7 +1,6 @@
 // Level-crossing barriers. The map's own barrier meshes (build_autodrome.py, "Barrier")
 // had the arm floating beside the post; they are hidden and rebuilt here in place:
-// striped post, drive housing with the hinge, red-and-white arm standing raised
-// (open) from the hinge with a counterweight stub, and the red signal lamps.
+// drive housing, ONE long red-and-white mast standing from the ground (open), and the red signal lamps.
 import * as THREE from 'three';
 
 function stripeTexture() {
@@ -19,7 +18,10 @@ function stripeTexture() {
   return t;
 }
 
-export function rebuildBarriers(root: THREE.Object3D, parent: THREE.Object3D) {
+/** One striped mast from the ground up (it used to be a 3 m post plus a separate 5.2 m arm: two sticks joined). */
+const MAST = 5.9;
+
+export function rebuildBarriers(root: THREE.Object3D, parent: THREE.Object3D, onPole?: (x: number, z: number) => void) {
   root.updateMatrixWorld(true);
   const old: THREE.Mesh[] = [];
   root.traverse((o) => {
@@ -28,24 +30,17 @@ export function rebuildBarriers(root: THREE.Object3D, parent: THREE.Object3D) {
   if (!old.length) return;
 
   const stripes = stripeTexture();
-  const postMap = stripes.clone();
-  postMap.repeat.set(1, 3.0 / 0.5); // 0.25 m bands up the 3 m post
-  postMap.needsUpdate = true;
   const armMap = stripes.clone();
-  armMap.repeat.set(1, 5.2 / 1.0); // 0.5 m bands along the arm
+  armMap.repeat.set(1, MAST / 1.0); // 0.5 m bands along the whole mast
   armMap.needsUpdate = true;
-  const postMat = new THREE.MeshStandardMaterial({ map: postMap, roughness: 0.55 });
-  const armMat = new THREE.MeshStandardMaterial({ map: armMap, roughness: 0.5 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.6, metalness: 0.3 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.6, metalness: 0.3 });
   const red = new THREE.MeshStandardMaterial({ color: 0x5a0a08, emissive: 0xff2a1a, emissiveIntensity: 0.25, roughness: 0.3 });
 
-  const postGeo = new THREE.CylinderGeometry(0.07, 0.08, 3.0, 16).translate(0, 1.5, 0);
   const baseGeo = new THREE.CylinderGeometry(0.16, 0.2, 0.12, 16).translate(0, 0.06, 0);
   const housingGeo = new THREE.BoxGeometry(0.34, 0.5, 0.42).translate(0, 0.25, 0);
   const hubGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.1, 16).rotateZ(Math.PI / 2);
-  // arm: from the hinge up (local +Y), square tube with its stripes
-  const armGeo = new THREE.BoxGeometry(0.09, 5.2, 0.09).translate(0, 2.6 + 0.05, 0);
-  const weightGeo = new THREE.BoxGeometry(0.16, 0.45, 0.16).translate(0, -0.3, 0);
+  // the mast: one square tube standing from the ground, with its stripes
+  const armGeo = new THREE.BoxGeometry(0.11, MAST, 0.11).translate(0, MAST / 2, 0);
   const lampBoxGeo = new THREE.BoxGeometry(0.62, 0.2, 0.16);
   const lensGeo = new THREE.CircleGeometry(0.075, 20);
   const hoodGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.1, 16, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
@@ -69,24 +64,17 @@ export function rebuildBarriers(root: THREE.Object3D, parent: THREE.Object3D) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.add(new THREE.Mesh(baseGeo, dark));
-    const post = new THREE.Mesh(postGeo, postMat);
-    post.castShadow = true;
-    g.add(post);
-    // drive housing at the foot of the post, on the road side (+z: the field)
+    // drive housing at the foot of the mast, on the road side (+z: the field)
     const housing = new THREE.Mesh(housingGeo, dark);
     housing.position.set(0, 0.0, 0.28);
     housing.castShadow = true;
     g.add(housing);
-    // hinge on top of the housing; the arm stands raised (open), leaning a little away from the road
-    const hinge = new THREE.Group();
-    hinge.position.set(0, 0.62, 0.28);
-    hinge.rotation.x = -0.1;
-    const hub = new THREE.Mesh(hubGeo, dark);
-    const arm = new THREE.Mesh(armGeo, armMat);
+    const arm = new THREE.Mesh(armGeo, new THREE.MeshStandardMaterial({ map: armMap, roughness: 0.5 }));
     arm.castShadow = true;
-    const weight = new THREE.Mesh(weightGeo, dark);
-    hinge.add(hub, arm, weight);
-    g.add(hinge);
+    g.add(arm);
+    const hub = new THREE.Mesh(hubGeo, dark);
+    hub.position.set(0, 0.62, 0.0);
+    g.add(hub);
     // red signal lamps on the post, both faces (towards the road and away from it)
     const lamp = new THREE.Group();
     lamp.position.set(0, 2.4, 0);
@@ -104,5 +92,6 @@ export function rebuildBarriers(root: THREE.Object3D, parent: THREE.Object3D) {
     }
     g.add(lamp);
     parent.add(g);
+    onPole?.(x, z);
   }
 }

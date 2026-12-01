@@ -41,6 +41,8 @@ export interface Physics {
   vehicle: RapierNS.DynamicRayCastVehicleController;
   chassis: RapierNS.RigidBody;
   surfaceOf(collider: RapierNS.Collider | null): SurfaceKind;
+  /** A solid post (traffic light, barrier mast...) standing at x, z: the car cannot drive through it. */
+  addPole(x: number, z: number, radius: number, height: number): void;
   /** Steps the simulation; returns contacts that happened this step. */
   step(input: DriveInput, dt: number): StepEvents;
   speedKmh(): number;
@@ -75,6 +77,11 @@ export function initRapier() {
     await m.init();
   });
   return rapierReady;
+}
+
+/** The loaded physics library (other modules add their own bodies to the same world, e.g. the traffic cars). */
+export function getRapier() {
+  return RAPIER;
 }
 
 export function createPhysics(
@@ -127,6 +134,19 @@ export function createPhysics(
     if (kind) {
       const { vertices, indices } = meshTriangles(mesh);
       add(RAPIER.ColliderDesc.trimesh(vertices, indices).setFriction(0.9), kind);
+    } else if (/^(Lamp|Sign_|StartBoard)/.test(n)) {
+      // posts of lamps, signs and the start board are solid: a cylinder over the part that stands on the ground
+      const { vertices } = meshTriangles(mesh);
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = 0; i < vertices.length; i += 3) {
+        if (vertices[i + 1] > 1.4) continue;
+        x0 = Math.min(x0, vertices[i]); x1 = Math.max(x1, vertices[i]);
+        z0 = Math.min(z0, vertices[i + 2]); z1 = Math.max(z1, vertices[i + 2]);
+      }
+      if (x1 >= x0) {
+        const r = Math.min(0.5, Math.max(0.07, Math.max(x1 - x0, z1 - z0) / 2 + 0.02));
+        add(RAPIER.ColliderDesc.cylinder(1.5, r).setTranslation((x0 + x1) / 2, 1.5, (z0 + z1) / 2), 'obstacle');
+      }
     } else if (/^Pavilion/.test(n)) {
       const box = new THREE.Box3().setFromObject(mesh);
       const c = box.getCenter(new THREE.Vector3());
@@ -162,12 +182,14 @@ export function createPhysics(
       .setCcdEnabled(true),
   );
   const body = world.createCollider(
-    RAPIER.ColliderDesc.cuboid(P.body.hx, P.body.hy, P.body.hz).setTranslation(0, P.body.y, P.body.z).setMass(MASS).setFriction(0.4)
+    RAPIER.ColliderDesc.cuboid(P.body.hx, P.body.hy, P.body.hz).setTranslation(0, P.body.y, P.body.z).setMass(MASS).setFriction(0)
+      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
       .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
     chassis,
   );
   const cabin = world.createCollider(
-    RAPIER.ColliderDesc.cuboid(P.cabin.hx, P.cabin.hy, P.cabin.hz).setTranslation(0, P.cabin.y, P.cabin.z).setDensity(0).setFriction(0.4)
+    RAPIER.ColliderDesc.cuboid(P.cabin.hx, P.cabin.hy, P.cabin.hz).setTranslation(0, P.cabin.y, P.cabin.z).setDensity(0).setFriction(0)
+      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
       .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
     chassis,
   );
@@ -200,6 +222,9 @@ export function createPhysics(
     vehicle,
     chassis,
     surfaceOf,
+    addPole(x, z, radius, height) {
+      add(RAPIER.ColliderDesc.cylinder(height / 2, radius).setTranslation(x, height / 2, z), 'obstacle');
+    },
     step(input, dt) {
       const v = -vehicle.currentVehicleSpeed(); // m/s, + forward
       const kmh = v * 3.6;
