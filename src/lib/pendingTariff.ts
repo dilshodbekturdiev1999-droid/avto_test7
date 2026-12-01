@@ -1,9 +1,9 @@
 import { safeStorage } from '@/lib/safeStorage';
 
 // Order matches the pricing plans array in i18n.ts (uz/ru/en all keep the
-// same Standard/Pro/Max order) -- there's no stable id on the plan objects
+// same 2-weeks/month order) -- there's no stable id on the plan objects
 // themselves, so the landing page maps by index.
-export const TARIFF_IDS = ['standard', 'pro', 'max'] as const;
+export const TARIFF_IDS = ['standard', 'pro'] as const; // 2 weeks, month (Max was removed)
 export type TariffId = (typeof TARIFF_IDS)[number];
 
 const KEY = 'pending_tariff';

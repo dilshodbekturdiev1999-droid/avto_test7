@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { isTouchDevice } from './engine/device';
 import { lockLandscape } from './engine/platform';
 import SetupScreen, { type GameSetup } from './ui/SetupScreen';
+import { LockedFeature } from '@/components/LockedFeature';
+import { useFullAccess } from '@/hooks/useAuth';
 
 // The 3D part (three.js + physics) is a separate chunk: the car menu shows at once
 // and the game code downloads in the background while the player chooses.
@@ -13,6 +15,7 @@ const GameView = lazy(loadGameView);
 /** Avtodrom: choose category, car and mode, then drive (exam with penalties or free). */
 export default function AvtodromPage() {
   const navigate = useNavigate();
+  const fullAccess = useFullAccess();
   const [setup, setSetup] = useState<GameSetup | null>(null);
   const [last, setLast] = useState<GameSetup | null>(null);
   const [run, setRun] = useState(0);
@@ -36,6 +39,9 @@ export default function AvtodromPage() {
   useEffect(() => {
     void loadGameView().then(() => import('./engine/physics')).then((m) => m.initRapier());
   }, []);
+
+  // Avtodrom is paid-only (not on the 7-day trial).
+  if (!fullAccess) return <LockedFeature title="Автодром" />;
 
   return createPortal(
     <div className="fixed inset-0 z-50 select-none overflow-hidden bg-[#f2f4f7]">

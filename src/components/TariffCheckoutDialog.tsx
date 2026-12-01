@@ -73,7 +73,7 @@ export function TariffCheckoutDialog({ trigger, defaultTariff }: { trigger: Reac
           <DialogTitle className="font-display text-2xl">{t.pricing.title}</DialogTitle>
         </DialogHeader>
 
-        <div className="grid sm:grid-cols-3 gap-4 items-stretch mt-2">
+        <div className="grid sm:grid-cols-2 gap-4 items-stretch mt-2">
           {t.pricing.plans.map((plan, i) => {
             const id = TARIFF_IDS[i] ?? 'standard';
             const isSelected = tariff === id;

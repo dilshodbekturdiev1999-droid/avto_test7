@@ -63,7 +63,7 @@ const CheckoutPage = () => {
     <PageShell title={t('Тўлов', 'Оплата')}>
       <div className="glass-card rounded-3xl p-6 mb-5 max-w-md mx-auto">
         <h2 className="font-bold text-foreground mb-4 font-display">{t('Тарифни танланг', 'Выберите тариф')}</h2>
-        <div className="grid grid-cols-3 gap-2 mb-6">
+        <div className="grid grid-cols-2 gap-2 mb-6">
           {TARIFF_IDS.map((id) => {
             const display = TARIFF_DISPLAY[id];
             const isSelected = tariff === id;
@@ -83,7 +83,7 @@ const CheckoutPage = () => {
                     <Check className="w-2.5 h-2.5 text-primary-foreground" strokeWidth={3} />
                   </span>
                 )}
-                <p className="text-xs font-bold text-foreground">{display.name.replace('Тариф ', '')}</p>
+                <p className="text-xs font-bold text-foreground">{display.name}</p>
                 <p className="text-sm font-black text-foreground tabular-nums mt-1">{display.priceSum.toLocaleString('ru-RU')}</p>
                 <p className="text-[11px] text-muted-foreground">{display.durationDays} {t('кун', 'дн.')}</p>
               </button>

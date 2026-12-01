@@ -6,7 +6,12 @@ import { SectionHeading } from './SectionHeading';
 import { Reveal } from './Reveal';
 import { TARIFF_IDS, type TariffId } from '@/lib/pendingTariff';
 
-export function Pricing({ t, onSelect }: { t: LandingDict; onSelect: (tariff: TariffId) => void }) {
+export function Pricing({ t, onSelect, onTrial }: { t: LandingDict; onSelect: (tariff: TariffId) => void; onTrial?: () => void }) {
+  // First card = the 7-day trial (no payment), then the two paid plans.
+  const cards = [
+    { ...t.pricing.trial, highlight: false as boolean | undefined, trial: true },
+    ...t.pricing.plans.map((p) => ({ ...p, trial: false })),
+  ];
   return (
     <section className="py-24 px-4">
       <div className="max-w-6xl mx-auto">
@@ -20,7 +25,7 @@ export function Pricing({ t, onSelect }: { t: LandingDict; onSelect: (tariff: Ta
         </Reveal>
 
         <div className="grid sm:grid-cols-3 gap-4 items-stretch max-w-5xl mx-auto">
-          {t.pricing.plans.map((plan, i) => (
+          {cards.map((plan, i) => (
             <Reveal key={i} delay={i * 70}>
               <div
                 className={cn(
@@ -60,11 +65,11 @@ export function Pricing({ t, onSelect }: { t: LandingDict; onSelect: (tariff: Ta
                   ))}
                 </ul>
                 <Button
-                  onClick={() => onSelect(TARIFF_IDS[i] ?? 'standard')}
+                  onClick={() => (plan.trial ? onTrial?.() : onSelect(TARIFF_IDS[i - 1] ?? 'standard'))}
                   variant={plan.highlight ? 'default' : 'outline'}
                   className={cn('relative w-full font-bold rounded-full', plan.highlight ? 'cta-primary' : 'bg-card border-border')}
                 >
-                  {t.pricing.cta}
+                  {plan.trial ? t.pricing.trial.cta : t.pricing.cta}
                 </Button>
               </div>
             </Reveal>

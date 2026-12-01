@@ -56,31 +56,14 @@ Deno.serve(async (req) => {
       { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     )
 
-    const trialAllowedLessonIds = async (): Promise<Set<string>> => {
-      const { data } = await extSupabase
-        .from('lessons')
-        .select('id, title, order_index')
-        .order('order_index', { ascending: true })
-      const s = new Set<string>()
-      if (data && data.length) s.add(data[0].id) // first lesson only
-      return s
-    }
-
+    // Trial (7 days): every lesson, hints and the final test (20 questions) are
+    // open. Closed on trial: final test of 50/100/200 questions (count choice),
+    // 1200+, tournament, Avtodrom (the last three are enforced elsewhere).
     if (isTrial) {
       if (isTrialExpired && action !== 'lessons' && action !== 'all-topics' && action !== 'traffic-signs') {
         return denyTrialExpired()
       }
-      if (action === 'random-final-test') return denyTrial()
-      if (action === 'topics' || action === 'lesson') {
-        const allowed = await trialAllowedLessonIds()
-        if (!lesson_id || !allowed.has(lesson_id)) return denyTrial()
-      } else if (action === 'questions' || action === 'questions-with-answers' || action === 'topic') {
-        if (!topic_id) return denyTrial()
-        const { data: tp } = await extSupabase.from('topics').select('lesson_id').eq('id', topic_id).maybeSingle()
-        const allowed = await trialAllowedLessonIds()
-        if (!tp?.lesson_id || !allowed.has(tp.lesson_id)) return denyTrial()
-      }
-      // 'lessons', 'all-topics', 'traffic-signs' stay open to trial.
+      if (action === 'random-final-test' && Number(count) > 20) return denyTrial()
     }
 
     let result: any = null

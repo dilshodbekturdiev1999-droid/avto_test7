@@ -245,24 +245,18 @@ export async function getBundledAllQuestions(lang: TestLang): Promise<IndexedQue
   });
 }
 
-/** Lessons a trial (unpaid) student may use: only the first one. */
+/** Lessons a trial (7-day) student may use: all of them (the paid-only parts are 1200+, tournament, Avtodrom, 50/100/200 final test). */
 export async function trialAllowedLessonIds(): Promise<Set<string>> {
   const idx = await bankIndex();
-  return new Set(idx.lessonOrder.slice(0, 1));
+  return new Set(idx.lessonOrder);
 }
 
 // ---- Trial gating -----------------------------------------------------
-// Trial (registered, unpaid) students may only reach the first lesson --
-// this is enforced server-side today (get-data denies anything else), but
-// that enforcement doesn't run at all when the data comes straight from the
-// bundle, so it has to be re-checked here too. Mirrors trialAllowedLessonIds
-// in supabase/functions/get-data/index.ts exactly (first lesson by
-// order_index).
+// Trial (registered, 7-day) students reach every lesson; the time window is
+// checked by the callers (isTrialWindowExpired).
 export async function isTrialAllowedLesson(lessonId: string): Promise<boolean> {
   const lessons = await rawLessons();
-  if (lessons.length === 0) return false;
-  const first = [...lessons].sort((a, b) => a.order_index - b.order_index)[0];
-  return first.id === lessonId;
+  return lessons.some((l) => l.id === lessonId);
 }
 
 export async function isTrialAllowedTopic(topicId: string): Promise<boolean> {

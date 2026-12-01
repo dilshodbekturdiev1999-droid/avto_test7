@@ -54,6 +54,7 @@ export interface LandingDict {
     subtitle: string;
     freeBadge: string;
     onlineNote: string;
+    trial: { name: string; price: string; desc: string; features: string[]; excluded?: string[]; cta: string };
     plans: { name: string; price: string; desc: string; features: string[]; excluded?: string[]; highlight?: boolean }[];
     cta: string;
   };
@@ -142,30 +143,30 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
     pricing: {
       title: 'Тарифлар',
       subtitle: 'Ўзингизга мосини танланг',
-      freeBadge: "1-дарс бепул",
+      freeBadge: "7 кун синов даври",
       onlineNote:
         'Тўлов: Click, Payme, нақд ёки карта орқали. Доступ тўловдан сўнг дарҳол очилади.',
+      trial: {
+        name: 'Синов даври',
+        price: '0 сўм',
+        desc: '7 кун давомида танишиб чиқинг',
+        features: ['Барча дарслар очиқ', 'Маслаҳатлар', 'Якуний тест (20 савол)'],
+        excluded: ['Автодром', '50, 100, 200 саволли тестлар ва 1200+', 'Турнир'],
+        cta: 'Бошлаш',
+      },
       plans: [
         {
-          name: 'Стандарт',
+          name: '2 ҳафта',
           price: '45 000 сўм',
-          desc: 'Фақат тестлар (видеосиз)',
-          features: ['14 кунлик доступ', 'Барча тестлар (1300+ савол)', 'Якуний тест'],
-          excluded: ['Видеодарслар'],
+          desc: 'Ҳамма нарса киради',
+          features: ['14 кунлик доступ', 'Барча дарслар ва тестлар', '1200+ савол, Якуний тест (20–200)', 'Автодром', 'Турнир'],
         },
         {
-          name: 'Про',
+          name: 'Ой',
           price: '70 000 сўм',
-          desc: 'Фақат тестлар (видеосиз)',
-          features: ['30 кунлик доступ', 'Барча тестлар (1300+ савол)', 'Якуний тест'],
-          excluded: ['Видеодарслар'],
+          desc: 'Ҳамма нарса киради',
+          features: ['30 кунлик доступ', 'Барча дарслар ва тестлар', '1200+ савол, Якуний тест (20–200)', 'Автодром', 'Турнир'],
           highlight: true,
-        },
-        {
-          name: 'Макс',
-          price: '499 000 сўм',
-          desc: 'Тестлар + видеодарслар',
-          features: ['30 кунлик доступ', 'Барча тестлар (1300+ савол)', 'Якуний тест', 'Видеодарслар', 'Мнемоника усули'],
         },
       ],
       cta: "Танлаш",
@@ -244,15 +245,15 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
             heading: '2. Шартнома предмети',
             body: [
               'Ижрочи Фойдаланувчига ҳайдовчилик гувоҳномасини олиш назарий имтиҳонига тайёргарлик кўриш учун Prava On онлайн ва офлайн платформасидан фойдаланиш имкониятини беради: видео дарслар, мнемоника усулидаги ўқув материаллари, 44 мавзу бўйича тест топшириқлари (1300+ савол), Якуний тест функцияси, дуэль режими ва йўл белгилари бўлими.',
-              'Хизматлар қуйидаги тарифлардан бирига мувофиқ кўрсатилади: Стандарт, Про, Макс — ҳар бир тарифнинг таркиби ва нархи тўлов пайтида сайтда кўрсатилади.',
+              'Хизматлар қуйидаги тарифлардан бирига мувофиқ кўрсатилади: 2 ҳафталик ва ойлик — ҳар бир тарифнинг таркиби ва нархи тўлов пайтида сайтда кўрсатилади.',
             ],
           },
           {
             heading: '3. Нарх ва тўлов тартиби',
             body: [
-              'Тарифлар нархи: Стандарт — 45 000 сўм, Про — 70 000 сўм, Макс — 499 000 сўм.',
+              'Тарифлар нархи: 2 ҳафта — 45 000 сўм, ой — 70 000 сўм.',
               'Тўлов Click, Payme орқали, шунингдек нақд пул ёки филиалда банк картаси (Uzcard/Humo) орқали қабул қилинади. Фойдаланувчи ушбу усуллардан ўзига қулайини мустақил танлаш ҳуқуқига эга.',
-              'Фойдаланиш муддати танланган тарифга боғлиқ: Стандарт — 14 кун, Про ва Макс — 30 кун. Стандарт ва Про тарифларида фақат тестлар, Макс тарифида тестлар ва видеодарслар мавжуд.',
+              'Фойдаланиш муддати танланган тарифга боғлиқ: 2 ҳафталик тариф — 14 кун, ойлик тариф — 30 кун. Иккала тарифга ҳам барча имкониятлар киради. Янги фойдаланувчига 7 кунлик синов даври берилади.',
             ],
           },
           {
@@ -403,30 +404,30 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
     pricing: {
       title: 'Тарифы',
       subtitle: 'Выберите подходящий вариант',
-      freeBadge: 'Первый урок — бесплатно',
+      freeBadge: '7 дней пробный период',
       onlineNote:
         'Оплата: Click, Payme, наличными или картой. Доступ активируется сразу после оплаты.',
+      trial: {
+        name: 'Пробный период',
+        price: '0 сум',
+        desc: '7 дней, чтобы познакомиться',
+        features: ['Все уроки открыты', 'Подсказки', 'Итоговый тест (20 вопросов)'],
+        excluded: ['Автодром', 'Тесты на 50, 100, 200 и 1200+', 'Турнир'],
+        cta: 'Начать',
+      },
       plans: [
         {
-          name: 'Стандарт',
+          name: '2 недели',
           price: '45 000 сум',
-          desc: 'Только тесты (без видео)',
-          features: ['Доступ 14 дней', 'Все тесты (1300+ вопросов)', 'Финальный тест'],
-          excluded: ['Видеоуроки'],
+          desc: 'Всё входит',
+          features: ['Доступ 14 дней', 'Все уроки и тесты', '1200+ вопросов, итоговый тест (20–200)', 'Автодром', 'Турнир'],
         },
         {
-          name: 'Про',
+          name: 'Месяц',
           price: '70 000 сум',
-          desc: 'Только тесты (без видео)',
-          features: ['Доступ 30 дней', 'Все тесты (1300+ вопросов)', 'Финальный тест'],
-          excluded: ['Видеоуроки'],
+          desc: 'Всё входит',
+          features: ['Доступ 30 дней', 'Все уроки и тесты', '1200+ вопросов, итоговый тест (20–200)', 'Автодром', 'Турнир'],
           highlight: true,
-        },
-        {
-          name: 'Макс',
-          price: '499 000 сум',
-          desc: 'Тесты + видеоуроки',
-          features: ['Доступ 30 дней', 'Все тесты (1300+ вопросов)', 'Финальный тест', 'Видеоуроки', 'Метод мнемоники'],
         },
       ],
       cta: 'Выбрать',
@@ -505,15 +506,15 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
             heading: '2. Предмет договора',
             body: [
               'Исполнитель предоставляет Пользователю доступ к образовательной онлайн- и офлайн-платформе Prava On для подготовки к теоретическому экзамену на получение водительского удостоверения: видеоуроки, учебные материалы по методу мнемоники, тестовые задания по 44 темам (1300+ вопросов), функцию Якуний (финального) теста, режим дуэлей с другими пользователями и раздел с дорожными знаками.',
-              'Услуги оказываются по одному из тарифов: Стандарт, Про, Макс — состав и стоимость каждого тарифа указаны на сайте на момент оплаты.',
+              'Услуги оказываются по одному из тарифов: Две недели и месяц — состав и стоимость каждого тарифа указаны на сайте на момент оплаты.',
             ],
           },
           {
             heading: '3. Стоимость и порядок оплаты',
             body: [
-              'Стоимость тарифов: Стандарт — 45 000 сум, Про — 70 000 сум, Макс — 499 000 сум.',
+              'Стоимость тарифов: 2 недели — 45 000 сум, месяц — 70 000 сум.',
               'Оплата принимается через Click, Payme, а также наличными или банковской картой (Uzcard/Humo) в филиале. Пользователь вправе самостоятельно выбрать удобный способ оплаты из перечисленных.',
-              'Срок доступа зависит от выбранного тарифа: Стандарт — 14 дней, Про и Макс — 30 дней. В тарифах Стандарт и Про доступны только тесты, в тарифе Макс — тесты и видеоуроки.',
+              'Срок доступа зависит от выбранного тарифа: тариф на 2 недели — 14 дней, месячный тариф — 30 дней. В оба тарифа входят все возможности. Новому пользователю даётся пробный период 7 дней.',
             ],
           },
           {
@@ -664,30 +665,30 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
     pricing: {
       title: 'Pricing',
       subtitle: 'Pick what fits you',
-      freeBadge: 'Lesson 1 is free',
+      freeBadge: '7-day free trial',
       onlineNote:
         'Payment: Click, Payme, cash or card. Access is activated right after payment.',
+      trial: {
+        name: 'Trial',
+        price: '0 UZS',
+        desc: '7 days to get to know the app',
+        features: ['All lessons open', 'Hints', 'Final test (20 questions)'],
+        excluded: ['Avtodrom', '50, 100, 200 and 1200+ tests', 'Tournament'],
+        cta: 'Start',
+      },
       plans: [
         {
-          name: 'Standard',
+          name: '2 weeks',
           price: '45,000 UZS',
-          desc: 'Tests only (no video)',
-          features: ['14 days of access', 'All tests (1,300+ questions)', 'Final test'],
-          excluded: ['Video lessons'],
+          desc: 'Everything included',
+          features: ['14 days of access', 'All lessons and tests', '1200+ questions, final test (20–200)', 'Avtodrom', 'Tournament'],
         },
         {
-          name: 'Pro',
+          name: 'Month',
           price: '70,000 UZS',
-          desc: 'Tests only (no video)',
-          features: ['30 days of access', 'All tests (1,300+ questions)', 'Final test'],
-          excluded: ['Video lessons'],
+          desc: 'Everything included',
+          features: ['30 days of access', 'All lessons and tests', '1200+ questions, final test (20–200)', 'Avtodrom', 'Tournament'],
           highlight: true,
-        },
-        {
-          name: 'Max',
-          price: '499,000 UZS',
-          desc: 'Tests + video lessons',
-          features: ['30 days of access', 'All tests (1,300+ questions)', 'Final test', 'Video lessons', 'Mnemonic method'],
         },
       ],
       cta: 'Choose',
@@ -766,15 +767,15 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
             heading: '2. Subject of the agreement',
             body: [
               'The Provider grants the User access to the Prava On online and offline platform for preparing for the theoretical driving-license exam: video lessons, mnemonic-method study materials, test questions across 44 topics (1,300+ questions), the Yakuniy (final) test feature, duels with other users, and the road-signs section.',
-              'Services are provided under one of the following plans: Standard, Pro, Max — the content and price of each plan are shown on the site at the time of payment.',
+              'Services are provided under one of the following plans: 2 weeks, month — the content and price of each plan are shown on the site at the time of payment.',
             ],
           },
           {
             heading: '3. Price and payment procedure',
             body: [
-              'Plan prices: Standard — 45,000 UZS, Pro — 70,000 UZS, Max — 499,000 UZS.',
+              'Plan prices: 2 weeks — 45,000 UZS, month — 70,000 UZS.',
               'Payment is accepted via Click, Payme, cash, or bank card (Uzcard/Humo) at a branch. The User may freely choose any of the listed payment methods.',
-              'The access period depends on the chosen plan: Standard — 14 days, Pro and Max — 30 days. The Standard and Pro plans include tests only; the Max plan includes tests and video lessons.',
+              'The access period depends on the chosen plan: 2 weeks — 14 days, month — 30 days. Both plans include every feature. New users get a 7-day trial.',
             ],
           },
           {

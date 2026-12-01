@@ -33,7 +33,7 @@ const LandingPage = () => {
       <StatsBar t={t} />
       <section id="features"><Features t={t} /></section>
       <HowItWorks t={t} />
-      <section id="pricing"><Pricing t={t} onSelect={handleSelectTariff} /></section>
+      <section id="pricing"><Pricing t={t} onSelect={handleSelectTariff} onTrial={() => navigate('/auth')} /></section>
       <section id="locations"><Locations t={t} /></section>
       <Testimonials t={t} />
       <section id="faq"><Faq t={t} /></section>

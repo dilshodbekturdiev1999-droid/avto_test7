@@ -81,9 +81,8 @@ export function useAccessInfo(): AccessInfo {
 // anyway, and seeing a video there is meant to build trust before buying.
 // Max tariff and legacy manual grants (tariff=null) always keep video.
 export function useHasVideoAccess(): boolean {
-  const fullAccess = useFullAccess();
-  const { tariff } = useAccessInfo();
-  return !fullAccess || tariff === null || tariff === 'max';
+  // Max was removed: every student (trial and paid) keeps the site videos.
+  return true;
 }
 
 export function setAccessInfo(

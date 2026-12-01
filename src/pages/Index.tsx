@@ -28,7 +28,7 @@ function useContinueTarget(): { to: string; label: string | null } {
   if (activeTopic && !getTopicProgress(activeTopic.id)?.completed) return { to: `/test/${activeTopic.id}`, label: activeTopic.title_uz_cyr };
   const trialExpired = !fullAccess && !!trialExpiresAt && new Date(trialExpiresAt).getTime() < Date.now();
   for (let i = 0; i < lessons.length; i++) {
-    if (!(fullAccess || (i === 0 && !trialExpired))) continue;
+    if (!(fullAccess || !trialExpired)) continue;
     const topics = allTopics.filter((tp) => tp.lesson_id === lessons[i].id).sort((a, b) => a.order_index - b.order_index);
     const next = topics.find((tp) => !getTopicProgress(tp.id)?.completed && isTopicUnlocked(tp.id, allTopics, lessons));
     if (next) return { to: `/lesson/${lessons[i].id}`, label: `${i + 1}-дарс · ${next.title_uz_cyr}` };

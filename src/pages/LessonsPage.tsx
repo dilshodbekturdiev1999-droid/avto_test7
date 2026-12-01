@@ -27,8 +27,8 @@ const LessonsPage = () => {
   const list = lessons ?? [];
   const activeLesson = topics.find((tp) => tp.id === getActiveTopic())?.lesson_id;
   const firstOpen = list.find((l) => getLessonProgress(l.id, topics).completed < topics.filter((tp) => tp.lesson_id === l.id).length)?.id;
-  // Only lessons the student may open can be shown on the right (trial = lesson 1 only).
-  const openIds = new Set(list.filter((l, i) => (fullAccess || (i === 0 && !trialExpired)) && isLessonUnlocked(l.id, topics, list)).map((l) => l.id));
+  // Only lessons the student may open can be shown on the right (trial = all lessons for 7 days).
+  const openIds = new Set(list.filter((l, i) => (fullAccess || !trialExpired) && isLessonUnlocked(l.id, topics, list)).map((l) => l.id));
   const pick = (id: string | null | undefined) => (id && openIds.has(id) ? id : null);
   const selected = pick(picked) ?? pick(activeLesson) ?? pick(firstOpen) ?? list.find((l) => openIds.has(l.id))?.id ?? null;
   const done = topics.filter((tp) => getTopicProgress(tp.id)?.completed).length;
@@ -51,7 +51,7 @@ const LessonsPage = () => {
             {list.map((l, i) => {
               const n = topics.filter((tp) => tp.lesson_id === l.id).length;
               const d = getLessonProgress(l.id, topics).completed;
-              const unlocked = (fullAccess || (i === 0 && !trialExpired)) && isLessonUnlocked(l.id, topics, list);
+              const unlocked = (fullAccess || !trialExpired) && isLessonUnlocked(l.id, topics, list);
               const cur = d > 0 && d < n;
               const isDone = n > 0 && d === n;
               const on = isDesk && l.id === selected;

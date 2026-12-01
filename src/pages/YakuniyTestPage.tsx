@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Trophy, RotateCcw, Play, Wrench, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Trophy, RotateCcw, Play, Wrench, CheckCircle2, Lock } from 'lucide-react';
 import { QuestionView } from '@/components/QuestionView';
 import { TestShell } from '@/components/TestShell';
 import { recordAnswer } from '@/features/study/studyState';
@@ -9,7 +9,7 @@ import { SaveButton } from '@/features/study/SaveButton';
 import { QuestionNumbers } from '@/components/QuestionNumbers';
 import { invokeFunction } from '@/integrations/supabase/functionsClient';
 import { getDeviceId } from '@/lib/deviceId';
-import { clearSession } from '@/hooks/useAuth';
+import { clearSession, useFullAccess } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { cn, isAnswerCorrect } from '@/lib/utils';
 import { QuestionWithAnswers } from '@/types/database';
@@ -27,6 +27,7 @@ const QUESTION_COUNT_OPTIONS = [20, 50, 100, 200] as const;
 const YakuniyTestPage = () => {
   const navigate = useNavigate();
   const t = useT();
+  const fullAccess = useFullAccess();
 
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [questions, setQuestions] = useState<FinalTestQuestion[]>([]);
@@ -255,14 +256,23 @@ const YakuniyTestPage = () => {
               <button
                 key={n}
                 type="button"
-                onClick={() => setQuestionCount(n)}
+                onClick={() => {
+                  if (!fullAccess && n > 20) {
+                    setLoadError(t('50, 100 ва 200 савол тариф билан очилади.', '50, 100 и 200 вопросов открываются с тарифом.'));
+                    return;
+                  }
+                  setLoadError(null);
+                  setQuestionCount(n);
+                }}
                 className={cn(
-                  'px-4 py-2 rounded-lg text-sm font-medium border-2 transition-colors',
+                  'px-4 py-2 rounded-lg text-sm font-medium border-2 transition-colors inline-flex items-center gap-1.5',
+                  !fullAccess && n > 20 && 'opacity-60',
                   questionCount === n
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-secondary text-foreground border-primary/30 hover:opacity-90'
                 )}
               >
+                {!fullAccess && n > 20 && <Lock className="h-3.5 w-3.5" />}
                 {n}
               </button>
             ))}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ClipboardX, Layers, ListOrdered, RotateCcw, Shuffle, Trophy } from 'lucide-react';
 import { PageShell } from '@/components/PageShell';
+import { LockedFeature } from '@/components/LockedFeature';
 import { TestShell } from '@/components/TestShell';
 import { QuestionView } from '@/components/QuestionView';
 import { QuestionNumbers } from '@/components/QuestionNumbers';
@@ -162,6 +163,9 @@ const AllQuestionsPage = () => {
       celebrate('q1200', Math.round((right / answered) * 100));
     }
   };
+
+  // 1200+ is paid-only (not on the 7-day trial).
+  if (!fullAccess) return <LockedFeature title="1200+ savollar" />;
 
   if (entries === null) {
     return (

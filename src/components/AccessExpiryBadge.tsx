@@ -94,7 +94,7 @@ export function AccessExpiryBadge({ className = '' }: { className?: string }) {
         </span>
       </span>
       <TariffCheckoutDialog
-        defaultTariff={tariff as 'standard' | 'pro' | 'max' | null}
+        defaultTariff={(tariff === 'max' ? 'pro' : tariff) as 'standard' | 'pro' | null}
         trigger={
           <Button size="sm" variant="outline" className="h-6 px-2.5 rounded-full text-xs font-bold">
             {t('Узайтириш', 'Продлить')}
