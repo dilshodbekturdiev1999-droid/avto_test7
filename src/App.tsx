@@ -18,6 +18,8 @@ const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const CheckoutPage = lazy(() => import("./pages/CheckoutPage"));
 const DuelPage = lazy(() => import("./pages/DuelPage"));
 const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage"));
+const BotDuelPage = lazy(() => import("./pages/BotDuelPage"));
+const BranchesPage = lazy(() => import("./pages/BranchesPage"));
 const AvtodromPage = lazy(() => import("./game/AvtodromPage"));
 const FoydaliMalumotlarPage = lazy(() => import("./pages/FoydaliMalumotlarPage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
@@ -182,6 +184,8 @@ const App = () => (
           <Route path="/all-questions" element={<ProtectedRoute><AllQuestionsPage /></ProtectedRoute>} />
           <Route path="/saved" element={<ProtectedRoute><SavedPage /></ProtectedRoute>} />
           <Route path="/search" element={<ProtectedRoute><SearchPage /></ProtectedRoute>} />
+          <Route path="/branches" element={<ProtectedRoute><BranchesPage /></ProtectedRoute>} />
+          <Route path="/duel-bot" element={<ProtectedRoute><BotDuelPage /></ProtectedRoute>} />
           <Route path="/exam-centers" element={<ProtectedRoute><ExamCentersPage /></ProtectedRoute>} />
           <Route path="/cheat-sheets" element={<ProtectedRoute><CheatSheetsPage /></ProtectedRoute>} />
           <Route path="/cheat-sheets/:sheetId" element={<ProtectedRoute><CheatSheetsPage /></ProtectedRoute>} />

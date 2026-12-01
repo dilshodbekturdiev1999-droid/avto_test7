@@ -14,7 +14,16 @@ const RECONNECTED_EVENT = '__reconnected' as const;
 type UserEvent = (typeof USER_EVENTS)[number] | typeof RECONNECTED_EVENT;
 type EventListener = (payload: Record<string, unknown>) => void;
 
+export interface OnlinePeer {
+  id: string;
+  login: string;
+  avatar: string | null;
+}
+
 const PresenceContext = createContext<Set<string>>(new Set());
+// Who is online, with the name and picture each client shares through the same presence
+// channel (no extra queries: the data rides on the realtime socket that is already open).
+const PeersContext = createContext<OnlinePeer[]>([]);
 const UserEventsContext = createContext<{ on: (event: UserEvent, cb: EventListener) => () => void }>({
   on: () => () => {},
 });
@@ -37,6 +46,7 @@ const UserEventsContext = createContext<{ on: (event: UserEvent, cb: EventListen
 // of ticking constantly regardless of whether anything could have changed.
 export function PresenceProvider({ children }: { children: ReactNode }) {
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
+  const [peers, setPeers] = useState<OnlinePeer[]>([]);
   const [userId, setUserId] = useState<string | null>(() => safeStorage.getItem('user_id'));
   const listenersRef = useRef<Map<UserEvent, Set<EventListener>>>(new Map());
 
@@ -60,6 +70,7 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) {
       setOnlineIds(new Set());
+      setPeers([]);
       return;
     }
 
@@ -68,7 +79,15 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     });
 
     channel.on('presence', { event: 'sync' }, () => {
-      setOnlineIds(new Set(Object.keys(channel.presenceState())));
+      const state = channel.presenceState() as Record<string, { login?: string; avatar?: string | null }[]>;
+      setOnlineIds(new Set(Object.keys(state)));
+      setPeers(
+        Object.entries(state).map(([id, metas]) => ({
+          id,
+          login: metas[0]?.login || '···',
+          avatar: metas[0]?.avatar ?? null,
+        })),
+      );
     });
 
     // Second channel: this user's private event topic (see broadcastToUser).
@@ -84,7 +103,11 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
 
     channel.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
-        await channel.track({ online_at: new Date().toISOString() });
+        await channel.track({
+          online_at: new Date().toISOString(),
+          login: safeStorage.getItem('login') ?? '',
+          avatar: safeStorage.getItem('avatar_url') ?? null,
+        });
       }
     });
 
@@ -123,9 +146,15 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
 
   return (
     <PresenceContext.Provider value={onlineIds}>
-      <UserEventsContext.Provider value={events}>{children}</UserEventsContext.Provider>
+      <PeersContext.Provider value={peers}>
+        <UserEventsContext.Provider value={events}>{children}</UserEventsContext.Provider>
+      </PeersContext.Provider>
     </PresenceContext.Provider>
   );
+}
+
+export function useOnlinePeers(): OnlinePeer[] {
+  return useContext(PeersContext);
 }
 
 export function useOnlineUsers(): Set<string> {

@@ -13,6 +13,7 @@ import { safeStorage } from '@/lib/safeStorage';
 import { useT } from '@/hooks/useT';
 import { getBundledQuestionById, type IndexedQuestion } from '@/lib/offlineContent';
 import type { QuestionWithAnswers } from '@/types/database';
+import { StickerLayer, StickerPicker, useDuelStickers, useStickerFeed } from '@/features/tournament/Reactions';
 
 const FEEDBACK_MS = 700;
 const HEARTBEAT_MS = 5000;
@@ -48,6 +49,10 @@ const DuelPage = () => {
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const answersRef = useRef(answers);
   answersRef.current = answers;
+
+  const stickerFeed = useStickerFeed();
+  const opponentLogin = duel?.opponent_user.login ?? '';
+  const sendSticker = useDuelStickers(duelId, (id) => stickerFeed.show(id, false, opponentLogin));
 
   const questionIds = duel?.question_ids ?? null;
   const active = duel?.status === 'active';
@@ -382,6 +387,7 @@ const DuelPage = () => {
           </Button>
         </div>
         {leaveDialog}
+        <StickerLayer items={stickerFeed.items} />
       </Centered>
     );
   }
@@ -421,6 +427,12 @@ const DuelPage = () => {
             </Button>
             <Swords className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{duel.opponent_user.login}</span>
+            <StickerPicker
+              onSend={(id) => {
+                stickerFeed.show(id, true, '');
+                sendSticker(id);
+              }}
+            />
             <span
               className={cn(
                 'shrink-0 rounded-full px-3 py-1 text-sm font-bold tabular-nums',
@@ -447,6 +459,7 @@ const DuelPage = () => {
           }}
         />
       </TestShell>
+      <StickerLayer items={stickerFeed.items} />
       {leaveDialog}
     </>
   );

@@ -68,6 +68,7 @@ export function SiteShell({
         ))}
         <div className="cap">{t('Тез ўтиш', 'Быстрый доступ')}</div>
         <a href="#/leaderboard" onClick={go('/leaderboard')}><SIcon name="cup-star" variant="line" />{t('Турнир', 'Турнир')}</a>
+        <a href="#/branches" onClick={go('/branches')}><SIcon name="map-point" variant="line" />{t('Филиаллар', 'Филиалы')}</a>
         <a href="#/saved" onClick={go('/saved')}><SIcon name="bookmark" variant="line" />{t('Сақланганлар', 'Сохранённые')}</a>
         <a href="#/search" onClick={go('/search')}><SIcon name="magnifer" variant="line" />{t('Қидирув', 'Поиск')}</a>
         <div className="me" onClick={() => navigate('/profile')} role="button" tabIndex={0}>

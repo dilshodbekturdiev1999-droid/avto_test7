@@ -245,6 +245,29 @@ export async function getBundledAllQuestions(lang: TestLang): Promise<IndexedQue
   });
 }
 
+/** Parse the bundled JSON right after the first frame so the first open of a lesson/test shows at once. */
+export function warmOfflineContent(): void {
+  const run = () => {
+    void rawLessons().catch(() => {});
+    void rawTopics().catch(() => {});
+    void bankIndex().catch(() => {});
+  };
+  const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+  if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 2500 });
+  else setTimeout(run, 800);
+}
+
+/** A random set of questions for the final test, straight from the bundle (no server). */
+export async function getBundledRandomQuestions(count: number, lang: TestLang): Promise<QuestionWithImage[]> {
+  const all = await getBundledAllQuestions(lang);
+  const pool = all.map((e) => e.question).filter((q) => q.answers.length > 0);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
+
 /** Lessons a trial (7-day) student may use: all of them (the paid-only parts are 1200+, tournament, Avtodrom, 50/100/200 final test). */
 export async function trialAllowedLessonIds(): Promise<Set<string>> {
   const idx = await bankIndex();

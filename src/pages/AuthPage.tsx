@@ -1,4 +1,22 @@
-import authHero from '@/assets/auth-hero.webp';
+import logoOnDark from '@/assets/logo-prava-dark.png';
+
+// Optional artwork: put auth-art.webp / .png / .jpg into src/assets and it appears on the sign-in screen.
+const AUTH_ART: string | null =
+  Object.values(import.meta.glob('@/assets/auth-art.{webp,png,jpg,jpeg}', { eager: true, import: 'default' }) as Record<string, string>)[0] ?? null;
+const AUTH_GRADIENT = 'linear-gradient(155deg, #1d4ed8 0%, #255dff 45%, #0b1f66 100%)';
+
+function AuthArt() {
+  return AUTH_ART ? (
+    <img src={AUTH_ART} alt="" className="absolute inset-0 h-full w-full object-cover" />
+  ) : (
+    <svg aria-hidden viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full opacity-[0.22]">
+      <path d="M-20 250 C 110 190, 190 260, 420 150" fill="none" stroke="#fff" strokeWidth="46" strokeLinecap="round" />
+      <path d="M-20 250 C 110 190, 190 260, 420 150" fill="none" stroke="#0b1f66" strokeWidth="3" strokeDasharray="14 16" strokeLinecap="round" />
+      <circle cx="330" cy="62" r="92" fill="none" stroke="#fff" strokeWidth="2" opacity=".5" />
+      <circle cx="330" cy="62" r="56" fill="none" stroke="#fff" strokeWidth="2" opacity=".35" />
+    </svg>
+  );
+}
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -9,7 +27,6 @@ import { invokeFunction } from '@/integrations/supabase/functionsClient';
 import { getDeviceId } from '@/lib/deviceId';
 import { migrateLocalProgressToServer, hydrateProgressFromServer } from '@/lib/progress';
 import { setAccessInfo } from '@/hooks/useAuth';
-import { Logo } from '@/components/landing/Logo';
 import { safeStorage } from '@/lib/safeStorage';
 import { logClientError } from '@/lib/clientLog';
 import { takePendingTariff } from '@/lib/pendingTariff';
@@ -710,22 +727,16 @@ const AuthPage = () => {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-background">
-      <aside className="hidden lg:flex flex-col justify-center px-16 xl:px-20">
-        <div className="max-w-[520px]">
-          <Logo height={28} />
-          <h2 className="w-title text-[2.25rem] text-foreground mt-7 mb-2.5">Имтиҳонни биринчи уринишда топширинг</h2>
-          <p className="text-muted-foreground text-base mb-7">Ҳақиқий имтиҳон саволлари, изоҳ ва хатолар устида ишлаш</p>
-          <div className="w-card-lg p-3.5">
-            <img src={authHero} alt="" className="w-full h-[230px] object-cover rounded-xl" />
-            <p className="font-semibold text-[15px] text-foreground mx-1 mt-3 mb-2.5">Чорраҳани иккинчи бўлиб кесиб ўтади:</p>
-            <div className="flex gap-2">
-              <span className="flex-1 px-3 py-2.5 rounded-lg text-sm font-medium bg-success/10 text-success">Кўк автомобил</span>
-              <span className="flex-1 px-3 py-2.5 rounded-lg text-sm font-medium bg-secondary text-foreground">Қизил автомобил</span>
-            </div>
-          </div>
-          <div className="flex gap-7 mt-6">
-            {[['1300+', 'савол'], ['44', 'мавзу'], ['14', 'имтиҳон маркази']].map(([a, b]) => (
-              <div key={b}><p className="w-num text-2xl font-bold text-foreground">{a}</p><p className="text-[13px] text-muted-foreground">{b}</p></div>
+      <aside className="relative hidden flex-col justify-end overflow-hidden px-16 pb-16 text-white lg:flex xl:px-20" style={{ background: AUTH_GRADIENT }}>
+        <AuthArt />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[rgb(8_16_50/0.55)]" />
+        <div className="relative max-w-[520px]">
+          <img src={logoOnDark} alt="Prava On" style={{ height: 40 }} className="w-auto brightness-0 invert" />
+          <h2 className="w-title mt-7 mb-2.5 text-[2.5rem]">Имтиҳонни биринчи уринишда топширинг</h2>
+          <p className="mb-8 text-base opacity-85">Ҳақиқий имтиҳон саволлари, изоҳ ва хатолар устида ишлаш</p>
+          <div className="flex gap-9">
+            {[['1300+', 'савол'], ['44', 'мавзу'], ['14', 'имтиҳон маркази']].map(([x, y]) => (
+              <div key={y}><p className="w-num text-3xl font-bold">{x}</p><p className="text-[13px] opacity-80">{y}</p></div>
             ))}
           </div>
         </div>
@@ -748,8 +759,13 @@ const AuthPage = () => {
         </Link>
         <div className="py-2">
           <div className="mb-7">
-            <div className="mb-8 lg:hidden">
-              <Logo height={26} />
+            <div className="relative mb-7 overflow-hidden rounded-3xl p-5 text-white lg:hidden" style={{ background: AUTH_GRADIENT }}>
+              <AuthArt />
+              <div className="relative">
+                <img src={logoOnDark} alt="Prava On" style={{ height: 28 }} className="w-auto brightness-0 invert" />
+                <p className="w-title mt-4 text-[1.35rem]">Имтиҳонни биринчи уринишда топширинг</p>
+                <p className="mt-1 text-sm opacity-85">1300+ савол · 44 мавзу · 14 марказ</p>
+              </div>
             </div>
             <h1 className="w-title text-[1.875rem] text-foreground mb-1">
               {mode === 'login' ? 'Тизимга кириш' : mode === 'reset' ? 'Паролни тиклаш' : 'Рўйхатдан ўтиш'}

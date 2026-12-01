@@ -142,6 +142,7 @@ const Index = () => {
       {[
         { icon: 'signpost-2', title: t('Йўл белгилари', 'Дорожные знаки'), val: `248 ${t('та', '')}`, to: '/foydali-malumotlar' },
         { icon: 'notes', title: t('Шпаргалкалар', 'Шпаргалки'), val: `9 ${t('та', '')}`, to: '/cheat-sheets' },
+        { icon: 'map-point', title: t('Бизнинг филиаллар', 'Наши филиалы'), val: `2 ${t('та', '')}`, to: '/branches' },
         { icon: 'map-point', title: t('Имтиҳон марказлари', 'Экзаменационные центры'), val: `14 ${t('та', '')}`, to: '/exam-centers' },
         { icon: 'bookmark', title: t('Сақланганлар', 'Сохранённые'), val: `${getSavedCount()} ${t('та', '')}`, to: '/saved' },
       ].map((r) => (
