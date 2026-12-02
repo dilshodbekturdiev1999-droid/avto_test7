@@ -55,13 +55,14 @@ function rawQuestionsRu() { return (questionsRuPromise ??= loadJSON<Record<strin
 function rawSigns() { return (signsPromise ??= loadJSON<RawSign[]>('traffic_signs.json')); }
 
 // The website ships the question JSON but not the ~58 MB of pictures; it sets
-// VITE_IMAGES_FROM_STORAGE=1 and reads them from the public storage buckets.
+// VITE_IMAGES_FROM_STORAGE=1 and reads them from the public storage buckets. The road
+// signs (about 1 MB) are the exception: the site ships them, so they show at once.
 const IMAGES_FROM_STORAGE = import.meta.env.VITE_IMAGES_FROM_STORAGE === '1';
 const STORAGE_BUCKET = { uz: 'question-images', ru: 'question-images-ru', signs: 'foydali%20malumotlar' } as const;
 
 export function localImageUrl(kind: 'uz' | 'ru' | 'signs', imagePath: string | null): string | null {
   if (!imagePath) return null;
-  if (IMAGES_FROM_STORAGE) {
+  if (IMAGES_FROM_STORAGE && kind !== 'signs') {
     const base = import.meta.env.VITE_SUPABASE_URL ?? 'https://vywzulllyxlhynxgmpqc.supabase.co';
     return `${base}/storage/v1/object/public/${STORAGE_BUCKET[kind]}/${imagePath}`;
   }

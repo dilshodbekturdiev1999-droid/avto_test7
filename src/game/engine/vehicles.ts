@@ -46,8 +46,6 @@ export interface VehicleProfile {
   gearLimit: Record<Gear, number>;
   gearForce: Record<Gear, number>;
   brakeForce: number;
-  /** Driver's eye in car space. */
-  eye: [number, number, number];
   mirror: { x: number; y: number; z: number };
   chaseDist: number;
   chaseHeight: number;
@@ -87,7 +85,6 @@ export const COBALT: VehicleProfile = {
   driven: 'front',
   ...gears(26),
   brakeForce: 40,
-  eye: [-0.36, 1.24, 0.36],
   mirror: { x: 0.98, y: 1.02, z: -0.42 },
   chaseDist: 6.4,
   chaseHeight: 2.35,
@@ -109,7 +106,6 @@ export const TRACKER: VehicleProfile = {
   engine: 'turbo3',
   ...gears(28),
   maxSteer: 0.56,
-  eye: [-0.37, 1.36, 0.25],
   mirror: { x: 1.0, y: 1.12, z: -0.45 },
   chaseDist: 6.6,
   chaseHeight: 2.5,
@@ -127,7 +123,6 @@ export const MALIBU: VehicleProfile = {
   engine: 'turbo4',
   ...gears(30),
   maxSteer: 0.54,
-  eye: [-0.38, 1.2, 0.3],
   mirror: { x: 1.02, y: 1.0, z: -0.5 },
   chaseDist: 6.8,
 };
@@ -148,7 +143,6 @@ export const ISUZU: VehicleProfile = {
   gearLimit: { R: 10, N: 0, '1': 20, '2': TOP_KMH },
   gearForce: { R: 0.8, N: 0, '1': 1, '2': 0.6 },
   brakeForce: 110,
-  eye: [-0.45, 1.85, -1.95],
   mirror: { x: 1.15, y: 1.7, z: -2.15 },
   chaseDist: 10.5,
   chaseHeight: 3.6,

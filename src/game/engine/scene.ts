@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import type { GameAssets } from './assets';
 import { rebuildBarriers } from './barrier';
-import { buildInterior } from './interior';
 import { buildTrees } from './trees';
 import { COBALT, type VehicleProfile } from './vehicles';
 import { gameFile } from './preload';
@@ -274,7 +273,6 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   renderer.toneMapping = THREE.NeutralToneMapping; // keeps colours vivid and bright
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = quality !== 'low';
-  renderer.localClippingEnabled = true; // the Malibu's flat inner hull is cut away where our own dashboard stands
   renderer.shadowMap.type = THREE.PCFShadowMap;
   canvasHost.appendChild(renderer.domElement);
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';
@@ -473,24 +471,6 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
 
   // Car.
   const carRoot = new THREE.Group();
-  // The Malibu model has a featureless black inner hull where the dashboard should be. Inside this box (car space) that
-  // material is clipped away and our own cabin (interior.ts) shows instead. Planes are kept in world space every frame.
-  const hullClip: { local: THREE.Plane[]; world: THREE.Plane[] } | null =
-    profile.id === 'malibu'
-      ? (() => {
-          const [, , ez0] = profile.eye;
-          const b = { x0: -0.8, x1: 0.8, y0: 0.5, y1: 1.07, z0: ez0 - 0.92, z1: ez0 + 1.7 };
-          const local = [
-            new THREE.Plane(new THREE.Vector3(1, 0, 0), -b.x1),
-            new THREE.Plane(new THREE.Vector3(-1, 0, 0), b.x0),
-            new THREE.Plane(new THREE.Vector3(0, 1, 0), -b.y1),
-            new THREE.Plane(new THREE.Vector3(0, -1, 0), b.y0),
-            new THREE.Plane(new THREE.Vector3(0, 0, 1), -b.z1),
-            new THREE.Plane(new THREE.Vector3(0, 0, -1), b.z0),
-          ];
-          return { local, world: local.map((pl) => pl.clone()) };
-        })()
-      : null;
   const model = assets.car.scene;
   const paint: THREE.MeshPhysicalMaterial[] = [];
   const glassMats: THREE.MeshPhysicalMaterial[] = [];
@@ -511,10 +491,6 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     if (!m || !m.name) return;
     // Blender numbers repeated names on export (HeadLamp.001); the rig name is the part before
     m.name = m.name.replace(/\.\d{3}$/, '');
-    if (hullClip && m.name === 'Index_0_1') {
-      m.clippingPlanes = hullClip.world;
-      m.clipIntersection = true;
-    }
     const kind = /^Interior/.test(mesh.name) ? undefined : LAMP_OF[m.name];
     if (kind) {
       if (!lampMats[kind].includes(m)) {
@@ -534,19 +510,10 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     }
     if (/^(Seat|Dash|DashRed|Trim|Grille|Tire|UnderMetal)$/.test(m.name)) {
       // Matte plastics/rubber: no sky glare at grazing angles.
-      // The cabin (the 'Interior' mesh) gets real interior colours and a soft fill so it never turns into a black hole.
-      const inCabin = /^Interior/.test(mesh.name) && /^(Seat|Dash|DashRed|Trim)$/.test(m.name);
-      const key = m.name + (inCabin ? ':cabin' : '');
-      let lm = matte.get(key);
+      let lm = matte.get(m.name);
       if (!lm) {
-        if (inCabin) {
-          const hex = m.name === 'Dash' ? 0x3a3d43 : m.name === 'Seat' ? 0x7c7364 : m.name === 'Trim' ? 0x8e9095 : 0;
-          const base = hex ? new THREE.Color(hex) : m.color.clone();
-          lm = new THREE.MeshLambertMaterial({ color: base, emissive: base.clone().multiplyScalar(m.name === 'DashRed' ? 0.3 : 0.4), name: m.name });
-        } else {
-          lm = new THREE.MeshLambertMaterial({ color: m.color.clone().multiplyScalar(/^(Seat|Dash)$/.test(m.name) ? 0.45 : 1), name: m.name });
-        }
-        matte.set(key, lm);
+        lm = new THREE.MeshLambertMaterial({ color: m.color.clone().multiplyScalar(/^(Seat|Dash)$/.test(m.name) ? 0.45 : 1), name: m.name });
+        matte.set(m.name, lm);
       }
       mesh.material = lm;
       return;
@@ -562,29 +529,34 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
         paint.push(m);
       }
     }
-    if (m.name === 'Glass') {
+    // Windows: dark tint on every car. Two models name them differently (the Isuzu's 'Glass' is a chassis rail).
+    const windows = profile.id === 'malibu' ? /^Index_0_2$/ : profile.id === 'isuzu' ? /^Meshpart(17|70)Mtl$/ : /^Glass$/;
+    const isGlass = windows.test(m.name);
+    if (isGlass) {
       if (!glassMats.includes(m)) glassMats.push(m);
+      m.map = null;
+      m.transmission = 0;
+      m.color.setHex(0x767d86);
+      m.metalness = 0.85;
+      m.roughness = 0.05;
       m.transparent = true;
-      m.opacity = 0.8;
+      m.opacity = 0.96;
       m.depthWrite = false;
-      m.envMapIntensity = 0.85;
-      m.roughness = 0.08;
+      m.envMapIntensity = 1.4;
+      m.needsUpdate = true;
       mesh.renderOrder = 2;
       mesh.castShadow = false;
     }
     if (m.name === 'Chrome' || m.name === 'Rim') m.envMapIntensity = 0.9;
-    else if (m.name !== 'Glass' && m.name !== 'Paint' && m.envMapIntensity > 0.8) m.envMapIntensity = 0.8;
+    else if (!isGlass && m.name !== 'Paint' && m.envMapIntensity > 0.8) m.envMapIntensity = 0.8;
   });
   carRoot.add(model);
-  // cars whose model has no cabin of its own get one
-  const cabin = buildInterior(profile);
-  if (cabin) carRoot.add(cabin);
   // Real reflections in the side windows: a small cube map of what is around the car (road, buildings, trees,
   // sky) is re-rendered every few frames without the car itself and used as the glass's environment.
   const reflectOn = quality !== 'low';
   const cubeRT = reflectOn ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
   const cubeCam = cubeRT ? new THREE.CubeCamera(0.15, 500, cubeRT) : null;
-  if (cubeRT) for (const g of glassMats) { g.envMap = cubeRT.texture; g.envMapIntensity = 2.0; g.reflectivity = 0.9; g.metalness = 0.55; g.color.setHex(0x6f8296); g.roughness = 0.04; }
+  if (cubeRT) for (const g of glassMats) { g.envMap = cubeRT.texture; g.envMapIntensity = 1.8; }
   let reflectTick = 0;
   const wheels = ['fl', 'fr', 'rl', 'rr'].map((k, i) => {
     const w = model.getObjectByName('wheel_' + k)!;
@@ -746,10 +718,6 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
       },
     },
     renderFrame(mirrors, mirrorTick) {
-      if (hullClip) {
-        carRoot.updateMatrixWorld(true);
-        hullClip.local.forEach((pl, i) => hullClip.world[i].copy(pl).applyMatrix4(carRoot.matrixWorld));
-      }
       if (cubeCam && reflectTick++ % 5 === 0) {
         carRoot.visible = false;
         cubeCam.position.set(carRoot.position.x, carRoot.position.y + 1.1, carRoot.position.z);

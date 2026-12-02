@@ -152,13 +152,13 @@ async function main() {
     ...questionsRu.filter((q) => q.image_path).map((q) => ({ bucket: 'question-images-ru', imagePath: q.image_path, destDir: path.join(OUT_IMG, 'ru') })),
     ...trafficSigns.filter((s) => s.image_path).map((s) => ({ bucket: 'foydali malumotlar', imagePath: s.image_path, destDir: path.join(OUT_IMG, 'signs') })),
   ]
-  // The website reads pictures straight from storage (VITE_IMAGES_FROM_STORAGE=1), so CI skips them there.
+  // The website reads question pictures straight from storage (VITE_IMAGES_FROM_STORAGE=1), so it skips them.
+  // Road signs are always downloaded: the site ships them itself.
   const skipImages = process.env.OFFLINE_BUNDLE_SKIP_IMAGES === '1'
-  if (!skipImages) {
-    console.log(`Downloading ${jobs.length} images (16 at a time)...`)
-    await downloadAll(jobs)
-  }
-  const imgCount = skipImages ? 0 : jobs.length
+  const wanted = skipImages ? jobs.filter((j) => j.bucket === 'foydali malumotlar') : jobs
+  console.log(`Downloading ${wanted.length} images (16 at a time)...`)
+  await downloadAll(wanted)
+  const imgCount = wanted.length
 
   const manifest = {
     version: new Date().toISOString(),

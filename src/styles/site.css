@@ -96,12 +96,13 @@ button.sa-li:active, a.sa-li:active { background: var(--sa-sub); }
 .sa-b3.sa-wide > svg.chev { font-size: 18px; color: var(--sa-muted); }
 
 /* signs */
-.sa-sgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-@media (min-width: 1024px) { .sa-sgrid { grid-template-columns: repeat(6, 1fr); } }
+.sa-sgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 1024px) { .sa-sgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1500px) { .sa-sgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .sa-sg { background: var(--sa-card); border-radius: 12px; padding: 12px 10px 10px; text-align: center; }
 .sa-sg img { width: 62px; height: 62px; object-fit: contain; margin: 2px auto 8px; }
 .sa-sg b { display: block; font-size: 12px; font-weight: 700; color: var(--sa-muted); }
-.sa-sg small { display: block; font-size: 12.5px; line-height: 1.25; font-weight: 500; height: 31px; overflow: hidden; }
+.sa-sg small { display: block; font-size: 12.5px; line-height: 1.25; font-weight: 500; height: 31px; overflow: hidden; overflow-wrap: break-word; }
 
 /* stats */
 .sa-stat3 { display: grid; grid-template-columns: repeat(3, 1fr); }

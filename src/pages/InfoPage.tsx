@@ -20,7 +20,13 @@ const InfoPage = () => {
   const { data: signs } = useTrafficSigns();
   const [cat, setCat] = useState<(typeof CATS)[number]['key']>('all');
   const chosen = CATS.find((c) => c.key === cat)!;
-  const shown = (signs ?? []).filter((s) => s.image_url && (!chosen.cat || s.category === chosen.cat)).slice(0, 12);
+  const pictured = (signs ?? []).filter((s) => s.image_url);
+  // «Барчаси» takes signs from every category in turn: the first 12 of the whole list are all warning signs
+  const groups = [...new Set(pictured.map((s) => s.category))].map((c) => pictured.filter((s) => s.category === c));
+  const mixed = groups.flatMap((g) => g.map((s, i) => ({ s, i }))).sort((a, b) => a.i - b.i).slice(0, 12).map((x) => x.s);
+  const shown = chosen.cat
+    ? pictured.filter((s) => s.category === chosen.cat).slice(0, 12)
+    : pictured.filter((s) => mixed.includes(s));
 
   const rows = [
     { icon: 'signpost-2', title: t('Йўл белгилари', 'Дорожные знаки'), val: `${signs?.length ?? 248} ${t('та', '')}`, to: '/foydali-malumotlar' },

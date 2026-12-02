@@ -6,6 +6,7 @@ import type { Lesson, Topic, Question, Answer, QuestionWithAnswers, TrafficSign 
 import { safeStorage } from '@/lib/safeStorage';
 import { getTestLang } from '@/lib/testLang';
 import { useTestLang } from '@/hooks/useTestLang';
+import { getBundledTrafficSigns } from '@/lib/offlineContent';
 
 async function fetchData(action: string, params: Record<string, string> = {}) {
   const session_token = safeStorage.getItem('session_token');
@@ -106,9 +107,8 @@ export function useTrafficSigns() {
   const [testLang] = useTestLang();
   return useQuery({
     queryKey: ['traffic-signs', testLang],
-    queryFn: async (): Promise<TrafficSign[]> => {
-      return (await fetchData('traffic-signs')) || [];
-    },
-    staleTime: 1000 * 60 * 60 * 24,
+    // the list and the pictures are part of the site: no server call, shown at once
+    queryFn: (): Promise<TrafficSign[]> => getBundledTrafficSigns(testLang),
+    staleTime: Infinity,
   });
 }

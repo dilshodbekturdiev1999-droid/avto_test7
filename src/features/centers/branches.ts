@@ -1,7 +1,7 @@
 // Our own Prava On / Avtotest7 branches (the owner's words, 2026-12-02):
 //  - Tinchlik: the "Avtotest7" card on Yandex Maps, Beruniy 83, next to the Tinchlik metro;
-//  - Novza: next to the Novza metro (no street address on file: the map buttons search for it).
-// No phone numbers here on purpose.
+//  - Novza: the point and the phone number the owner sent.
+// Only branches whose number the owner gave show a phone.
 export interface Branch {
   id: string;
   name: string;
@@ -9,6 +9,7 @@ export interface Branch {
   address: string;
   addressRu: string;
   hours?: string;
+  phone?: string;
   /** exact point, when we have it */
   lat?: number;
   lng?: number;
@@ -37,9 +38,12 @@ export const BRANCHES: Branch[] = [
     nameRu: 'Филиал Новза',
     address: 'Тошкент, Новза метроси яқинида',
     addressRu: 'Ташкент, рядом с метро Новза',
-    yandexUrl: 'https://yandex.uz/maps/?text=Avtotest7%20Novza',
-    gisUrl: 'https://2gis.uz/tashkent/search/Avtotest7%20Novza',
-    googleUrl: 'https://www.google.com/maps/search/?api=1&query=Avtotest7+Novza+metro',
+    phone: '+998 55 513 27 77',
+    lat: 41.288832,
+    lng: 69.229788,
+    yandexUrl: 'https://yandex.uz/maps/?pt=69.229788%2C41.288832&ll=69.229788%2C41.288832&z=16',
+    gisUrl: 'https://2gis.uz/tashkent/geo/69.229788%2C41.288832',
+    googleUrl: 'https://www.google.com/maps?q=41.288832,69.229788&ll=41.288832,69.229788&z=16',
   },
 ];
 

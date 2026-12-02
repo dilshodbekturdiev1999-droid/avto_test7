@@ -18,7 +18,6 @@ export const STICKERS: Sticker[] = [
   { id: 'muscle', emoji: '💪', uz: 'Куч', ru: 'Сила' },
   { id: 'think', emoji: '🤔', uz: 'Ҳм...', ru: 'Хм...' },
   { id: 'yawn', emoji: '🥱', uz: 'Зерикдим', ru: 'Скучно' },
-  { id: 'clown', emoji: '🤡', uz: 'Масхарабоз', ru: 'Клоун' },
   { id: 'devil', emoji: '😈', uz: 'Енгаман', ru: 'Разгромлю' },
   { id: 'cry', emoji: '😭', uz: 'Ий', ru: 'Ой' },
   { id: 'oops', emoji: '🙈', uz: 'Упс', ru: 'Упс' },

@@ -10,6 +10,7 @@ import "./styles/site.css";
 import { applyDesign } from "./lib/design";
 
 applyDesign();
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw-signs.js').catch(() => {});
 initStudySync();
 initExamDateSync();
 createRoot(document.getElementById("root")!).render(<App />);

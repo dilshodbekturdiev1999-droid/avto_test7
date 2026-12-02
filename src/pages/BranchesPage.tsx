@@ -1,4 +1,4 @@
-import { Clock, MapPin, Navigation, Send } from 'lucide-react';
+import { Clock, MapPin, Navigation, Phone, Send } from 'lucide-react';
 import { PageShell } from '@/components/PageShell';
 import { useT } from '@/hooks/useT';
 import { useTestLang } from '@/hooks/useTestLang';
@@ -32,6 +32,12 @@ const BranchesPage = () => {
                 <Clock className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--sa-muted)' }} />
                 {b.hours}
               </p>
+            )}
+            {b.phone && (
+              <a href={`tel:${b.phone.replace(/\s/g, '')}`} className="flex gap-2.5 text-[15px] font-semibold" style={{ color: 'var(--sa-blue)' }}>
+                <Phone className="mt-0.5 h-4 w-4 shrink-0" />
+                {b.phone}
+              </a>
             )}
             <div className="mt-1 grid grid-cols-3 gap-2">
               <a href={b.yandexUrl} target="_blank" rel="noopener noreferrer" className="sa-btn ghost sm">

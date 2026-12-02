@@ -14,7 +14,7 @@ import { cn, isAnswerCorrect } from '@/lib/utils';
 import { getTestLang } from '@/lib/testLang';
 import { getBundledRandomTopicQuestions, type QuestionWithImage } from '@/lib/offlineContent';
 import { recordAnswer } from '@/features/study/studyState';
-import { botSticker, botThinkSeconds, planBotAnswers, randomBotName, randomPace, type BotMoment } from '@/features/tournament/bots';
+import { botSticker, botTick, newBotClock, planBotAnswers, randomBotName, type BotMoment } from '@/features/tournament/bots';
 import { StickerLayer, StickerPicker, useStickerFeed } from '@/features/tournament/Reactions';
 
 const QUESTION_MS = 20_000;
@@ -30,8 +30,8 @@ function Centered({ children }: { children: React.ReactNode }) {
 /**
  * Practice duel against a computer opponent that looks like an ordinary player. It runs in
  * the phone only (no server, works offline) and does not change the tournament table.
- * The opponent answers exactly 80% of the questions correctly, thinks 3 to 20 seconds per
- * question and sends stickers now and then.
+ * The opponent answers exactly 80% of the questions correctly, keeps pace with the student
+ * and sends stickers now and then.
  */
 const BotDuelPage = () => {
   const navigate = useNavigate();
@@ -57,8 +57,6 @@ const BotDuelPage = () => {
   const questionStart = useRef(0);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   const botTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const playerFinished = useRef(false);
-  const botFinished = useRef(false);
   const botScoreRef = useRef(0);
   // history entries added by the Back-button guard below, so leaving can remove them all
   const guardPushes = useRef(0);
@@ -106,8 +104,6 @@ const BotDuelPage = () => {
     setBotDone(0);
     setBotScore(0);
     botScoreRef.current = 0;
-    playerFinished.current = false;
-    botFinished.current = false;
     getBundledRandomTopicQuestions(getTestLang()).then((list) => {
       if (cancelled) return;
       list.forEach((q) => {
@@ -134,36 +130,28 @@ const BotDuelPage = () => {
     return () => clearTimeout(id);
   }, [phase, count, botSays]);
 
-  // ---- the bot plays on its own clock ----
+  // ---- the bot plays alongside the student ----
   useEffect(() => {
     if (phase !== 'play' || questions.length === 0) return;
     const plan = planBotAnswers(questions.length);
-    const pace = randomPace();
+    const clock = newBotClock();
+    const start = Date.now();
     let i = 0;
-    const step = () => {
-      if (i >= questions.length) {
-        botFinished.current = true;
-        return;
-      }
-      let think = botThinkSeconds(pace);
-      // once the student is done, the bot hurries so nobody waits half a minute at the end
-      if (playerFinished.current) think = Math.max(1.5, think * 0.35);
-      botTimers.current.push(
-        setTimeout(() => {
-          const right = plan[i];
-          if (right) botScoreRef.current += 1;
-          setBotScore(botScoreRef.current);
-          setBotDone(i + 1);
-          if (right) {
-            if (think < 6) botSays('bot-right-fast');
-          } else botSays('bot-wrong');
-          i += 1;
-          botTimers.current.push(setTimeout(step, FEEDBACK_MS));
-        }, think * 1000),
-      );
-    };
-    step();
+    const id = setInterval(() => {
+      const view = { now: Date.now(), start, total: questions.length, botDone: i, studentDone: Object.keys(answersRef.current).length };
+      const think = clock.think;
+      if (!botTick(clock, view)) return;
+      const right = plan[i];
+      if (right) botScoreRef.current += 1;
+      i += 1;
+      setBotScore(botScoreRef.current);
+      setBotDone(i);
+      if (!right) botSays('bot-wrong');
+      else if (think < 6000) botSays('bot-right-fast');
+      if (i >= questions.length) clearInterval(id);
+    }, 200);
     return () => {
+      clearInterval(id);
       botTimers.current.forEach(clearTimeout);
       botTimers.current = [];
     };
@@ -199,7 +187,6 @@ const BotDuelPage = () => {
       if (advance.current) clearTimeout(advance.current);
       advance.current = setTimeout(() => {
         if (index >= questions.length - 1) {
-          playerFinished.current = true;
           setIndex(questions.length);
         } else {
           setIndex((i) => i + 1);
@@ -394,7 +381,7 @@ const BotDuelPage = () => {
               onSend={(id) => {
                 feed.show(id, true, '');
                 if (Math.random() < 0.4) {
-                  const reply = id === 'clown' || id === 'laugh' ? 'laugh' : id === 'devil' ? 'cool' : id === 'hi' ? 'hi' : 'think';
+                  const reply = id === 'laugh' ? 'laugh' : id === 'devil' ? 'cool' : id === 'hi' ? 'hi' : 'think';
                   botTimers.current.push(setTimeout(() => feed.show(reply, false, botName), 900 + Math.random() * 1500));
                 }
               }}

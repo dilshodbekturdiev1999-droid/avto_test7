@@ -1,6 +1,6 @@
 // The practice opponent. A "bot" is shown to the student as an ordinary player with a
 // human name. It answers 80% of the questions correctly, always (never humiliates a
-// student), thinks between 3 and 20 seconds per question, and sometimes sends stickers.
+// student), keeps pace with the student, and sometimes sends stickers.
 
 const FIRST = [
   'Azizbek', 'Malika', 'Jasur', 'Dilnoza', 'Sardor', 'Madina', 'Bekzod', 'Nodira', 'Otabek', 'Shahzoda',
@@ -34,21 +34,60 @@ export function planBotAnswers(total: number, accuracy = 0.8): boolean[] {
   return plan;
 }
 
-export type BotPace = 'fast' | 'normal' | 'slow';
+// ---- pace ------------------------------------------------------------------------------
+// The bot stays close to the student: at most 2 questions ahead, it hurries when it is 3
+// behind, and once the student is done it finishes within 15 seconds.
+const MAX_LEAD = 2;
+const MAX_LAG = 2;
 
-export function randomPace(): BotPace {
-  const r = Math.random();
-  return r < 0.3 ? 'fast' : r < 0.75 ? 'normal' : 'slow';
+export interface BotClock {
+  /** when the next answer is due; null = not thinking */
+  due: number | null;
+  /** how long the current answer takes, ms */
+  think: number;
+  /** set once the student has finished */
+  deadline: number | null;
 }
 
-/** Seconds the bot spends on one question: 3 s at the very quickest, 19 s at the slowest. */
-export function botThinkSeconds(pace: BotPace): number {
-  const [lo, hi] = pace === 'fast' ? [3, 8] : pace === 'normal' ? [6, 14] : [11, 19];
-  let s = lo + Math.random() * (hi - lo);
-  const r = Math.random();
-  if (r < 0.1) s = 3 + Math.random() * 2; // sometimes it knows at once
-  else if (r > 0.92) s = 15 + Math.random() * 4; // sometimes it doubts
-  return Math.min(19, Math.max(3, s));
+export const newBotClock = (): BotClock => ({ due: null, think: 0, deadline: null });
+
+export interface BotView {
+  now: number;
+  start: number;
+  total: number;
+  botDone: number;
+  studentDone: number;
+}
+
+/** Call a few times per second. Returns true when the bot answers its next question now. */
+export function botTick(c: BotClock, v: BotView, random: () => number = Math.random): boolean {
+  const left = v.total - v.botDone;
+  if (left <= 0) return false;
+  if (v.studentDone >= v.total) {
+    if (c.deadline === null) {
+      c.deadline = v.now + Math.min(3000 + random() * 10000, left * 3500);
+      c.think = (c.deadline - v.now) / left;
+      c.due = v.now + c.think;
+    }
+  } else {
+    if (v.botDone - v.studentDone >= MAX_LEAD) {
+      c.due = null; // waits for the student
+      return false;
+    }
+    if (c.due === null) {
+      const average = v.studentDone > 0 ? (v.now - v.start) / v.studentDone : 5000 + random() * 4000;
+      c.think = Math.min(19000, Math.max(1000, average * (0.7 + random() * 0.55)));
+      c.due = v.now + c.think;
+    }
+    if (v.studentDone - v.botDone > MAX_LAG) c.due = Math.min(c.due, v.now + 500);
+  }
+  if (v.now < (c.due as number)) return false;
+  if (c.deadline === null) c.due = null;
+  else {
+    c.think = Math.max(0, c.deadline - v.now) / Math.max(1, left - 1);
+    c.due = v.now + c.think;
+  }
+  return true;
 }
 
 export type BotMoment = 'start' | 'bot-right-fast' | 'bot-wrong' | 'player-wrong' | 'player-right-fast' | 'win' | 'lose' | 'draw';
@@ -61,7 +100,7 @@ export function botSticker(event: BotMoment): string | null {
     case 'start': return pick(['hi', 'cool', 'devil'], 0.6);
     case 'bot-right-fast': return pick(['cool', 'fire', 'rocket'], 0.3);
     case 'bot-wrong': return pick(['oops', 'cry', 'think'], 0.4);
-    case 'player-wrong': return pick(['laugh', 'clown', 'think'], 0.3);
+    case 'player-wrong': return pick(['laugh', 'think'], 0.3);
     case 'player-right-fast': return pick(['clap', 'muscle', 'fire'], 0.3);
     case 'win': return pick(['gg', 'clap', 'muscle'], 0.9);
     case 'lose': return pick(['laugh', 'cool', 'rocket'], 0.9);

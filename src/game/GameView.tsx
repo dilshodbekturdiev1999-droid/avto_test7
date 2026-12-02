@@ -18,7 +18,7 @@ import ResultScreen from './ui/ResultScreen';
 import { COLORS, type GameSetup } from './ui/SetupScreen';
 import HandPicker, { loadHand } from './ui/HandPicker';
 
-type CamMode = 'chase' | 'cockpit' | 'top';
+type CamMode = 'chase' | 'top';
 
 function BeltIcon({ className }: { className?: string }) {
   return (
@@ -193,7 +193,7 @@ export default function GameView({
       if (e.code === 'Digit2') setGear('2');
       if (e.code === 'KeyR') setGear('R');
       if (e.code === 'KeyN') setGear('N');
-      if (e.code === 'KeyC') setCam((c) => (c === 'chase' ? 'cockpit' : c === 'cockpit' ? 'top' : 'chase'));
+      if (e.code === 'KeyC') setCam((c) => (c === 'chase' ? 'top' : 'chase'));
       if (e.code === 'KeyB') setBelt((v) => !v);
       if (e.code === 'KeyE') setEngineOn((v) => !v);
       if (e.code === 'KeyH') setHandbrake((v) => !v);
@@ -549,10 +549,6 @@ export default function GameView({
           // Camera.
           const mode = camRef.current;
           if (mode !== lastCam) {
-            for (const g of gs.car.glass) {
-              g.opacity = mode === 'cockpit' ? 0.18 : 0.8;
-              g.envMapIntensity = mode === 'cockpit' ? 0.3 : 2.0; // reflections of the surroundings in the windows
-            }
             camInit = false;
             lookYaw = 0;
             lookPitch = 0;
@@ -563,33 +559,24 @@ export default function GameView({
           // Keep the same horizontal view on a tall screen (vertical fov grows as it narrows).
           const fovFor = (landscapeFov: number) =>
             tall ? Math.min(88, (2 * Math.atan(Math.tan((72 * Math.PI) / 360) / gs.camera.aspect) * 180) / Math.PI) : landscapeFov;
-          if (mode === 'cockpit') {
-            tmpV.set(profile.eye[0], profile.eye[1], profile.eye[2]).applyQuaternion(gs.car.root.quaternion).add(gs.car.root.position);
-            gs.camera.position.copy(tmpV);
-            tmpQ.setFromEuler(tmpE.set(lookPitch * 0.6 - 0.05, lookYaw, 0, 'YXZ'));
-            gs.camera.quaternion.copy(gs.car.root.quaternion).multiply(tmpQ);
-            gs.camera.fov = fovFor(72);
-            gs.camera.near = 0.08;
+          const heading = yaw + lookYaw;
+          // Phone (touch): the car is closer and bigger, and sits in the upper-middle of the picture so the
+          // pedals, wheel and button row never cover it. Computers keep the original camera.
+          const ph = touch && mode !== 'top';
+          const dist = (mode === 'top' ? 16 + profile.chaseDist - 6.4 : (ph ? profile.chaseDist * 0.82 : profile.chaseDist) + Math.min(Math.abs(kmh) * (ph ? 0.02 : 0.03), ph ? 1.0 : 1.5)) * (tall && mode !== 'top' ? 1.1 : 1);
+          const height = (mode === 'top' ? 15 : (ph ? profile.chaseHeight * 0.86 : profile.chaseHeight) + lookPitch * 5) + (tall && mode !== 'top' ? 0.8 : 0);
+          tmpV.set(tr.x + Math.sin(heading) * dist, height + Math.max(0, tr.y), tr.z + Math.cos(heading) * dist);
+          if (!camInit) {
+            camPos.copy(tmpV);
+            camInit = true;
           } else {
-            const heading = yaw + lookYaw;
-            // Phone (touch): the car is closer and bigger, and sits in the upper-middle of the picture so the
-            // pedals, wheel and button row never cover it. Computers keep the original camera.
-            const ph = touch && mode !== 'top';
-            const dist = (mode === 'top' ? 16 + profile.chaseDist - 6.4 : (ph ? profile.chaseDist * 0.82 : profile.chaseDist) + Math.min(Math.abs(kmh) * (ph ? 0.02 : 0.03), ph ? 1.0 : 1.5)) * (tall && mode !== 'top' ? 1.1 : 1);
-            const height = (mode === 'top' ? 15 : (ph ? profile.chaseHeight * 0.86 : profile.chaseHeight) + lookPitch * 5) + (tall && mode !== 'top' ? 0.8 : 0);
-            tmpV.set(tr.x + Math.sin(heading) * dist, height + Math.max(0, tr.y), tr.z + Math.cos(heading) * dist);
-            if (!camInit) {
-              camPos.copy(tmpV);
-              camInit = true;
-            } else {
-              camPos.lerp(tmpV, 1 - Math.exp(-dt * (mode === 'top' ? 3 : 5)));
-            }
-            gs.camera.position.copy(camPos);
-            camLook.set(tr.x - Math.sin(yaw) * (ph ? 3.0 : 2.5), tr.y + (ph ? -0.9 : 0.9), tr.z - Math.cos(yaw) * (ph ? 3.0 : 2.5));
-            gs.camera.lookAt(camLook);
-            gs.camera.fov = fovFor((ph ? 50 : 55) + Math.min(Math.abs(kmh) * 0.12, 6));
-            gs.camera.near = 0.3;
+            camPos.lerp(tmpV, 1 - Math.exp(-dt * (mode === 'top' ? 3 : 5)));
           }
+          gs.camera.position.copy(camPos);
+          camLook.set(tr.x - Math.sin(yaw) * (ph ? 3.0 : 2.5), tr.y + (ph ? -0.9 : 0.9), tr.z - Math.cos(yaw) * (ph ? 3.0 : 2.5));
+          gs.camera.lookAt(camLook);
+          gs.camera.fov = fovFor((ph ? 50 : 55) + Math.min(Math.abs(kmh) * 0.12, 6));
+          gs.camera.near = 0.3;
           if (import.meta.env.DEV) {
             // screenshot scripts: window.__cam = { p: [x,y,z], l: [x,y,z], fov }
             const o = (window as unknown as { __cam?: { p: number[]; l: number[]; fov?: number } }).__cam;
@@ -885,7 +872,7 @@ export default function GameView({
                   {t('Жарима', 'Штраф')} <span ref={penRef} className="tabular-nums">0</span>
                 </div>
               )}
-              <button onClick={() => setCam((c) => (c === 'chase' ? 'cockpit' : c === 'cockpit' ? 'top' : 'chase'))} className={`${roundBtn} ${panel}`} aria-label={t('Камера', 'Камера')}>
+              <button onClick={() => setCam((c) => (c === 'chase' ? 'top' : 'chase'))} className={`${roundBtn} ${panel}`} aria-label={t('Камера', 'Камера')}>
                 <Camera className="h-5 w-5" />
               </button>
               <button onClick={() => setMenu(true)} className={`${roundBtn} ${panel}`} aria-label={t('Меню', 'Меню')}>
