@@ -1,7 +1,7 @@
 // Our own Prava On / Avtotest7 branches (the owner's words, 2026-12-02):
 //  - Tinchlik: the "Avtotest7" card on Yandex Maps, Beruniy 83, next to the Tinchlik metro;
 //  - Novza: the point and the phone number the owner sent.
-// Only branches whose number the owner gave show a phone.
+// One phone number for both branches (the owner, 2026-12-02).
 export interface Branch {
   id: string;
   name: string;
@@ -26,6 +26,7 @@ export const BRANCHES: Branch[] = [
     address: 'Тошкент, Беруний кўчаси, 83-уй (Тинчлик метроси яқинида)',
     addressRu: 'Ташкент, улица Беруни, 83 (рядом с метро Тинчлик)',
     hours: '09:00 – 22:00',
+    phone: '+998 55 513 27 77',
     lat: 41.333688,
     lng: 69.218005,
     yandexUrl: 'https://yandex.uz/maps/org/avtotest7/190790744089/?ll=69.218005%2C41.333688&z=16',

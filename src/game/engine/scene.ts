@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from './assets';
 import { rebuildBarriers } from './barrier';
+import { buildMarkings } from './markings';
 import { buildTrees } from './trees';
 import { COBALT, type VehicleProfile } from './vehicles';
 import { gameFile } from './preload';
@@ -169,7 +170,7 @@ varying vec3 vWPos;`)
  * and the asphalt gets a little sky sheen at grazing angles and a sun glint.
  * kind 'grass': the baked grass is calmed to a natural lawn green.
  */
-function bakedMaterial(map: THREE.Texture | null, detail: THREE.Texture, repeat: THREE.Vector2, strength: number, kind: 'asphalt' | 'grass' = 'asphalt', sun = new THREE.Vector3(0, 1, 0)) {
+function bakedMaterial(map: THREE.Texture | null, detail: THREE.Texture, repeat: THREE.Vector2, strength: number, kind: 'asphalt' | 'grass' = 'asphalt', sun = new THREE.Vector3(0, 1, 0), vectorPaint = false) {
   const m = new THREE.MeshBasicMaterial({ map, toneMapped: false });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.detailMap = { value: detail };
@@ -194,9 +195,14 @@ vWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
   float edge = clamp(smoothstep(0.19, 0.26, mn) + smoothstep(0.06, 0.12, yl) * step(0.2, bk.r), 0.0, 1.0);
   vec3 asph = vec3(0.156, 0.153, 0.18);
   vec3 col = mix(bk, asph, edge);
-  col = mix(col, vec3(0.93, 0.93, 0.91), mw);
+${vectorPaint
+    ? `  // the paint is drawn on top as geometry (markings.ts): the baked paint becomes plain asphalt here
+  // (a lower threshold than above also takes the faint blurred rim of the old paint)
+  col = mix(col, asph, clamp(max(max(mw, my), smoothstep(0.172, 0.205, mn) + smoothstep(0.04, 0.09, yl) * step(0.2, bk.r)), 0.0, 1.0));
+  float paint = 0.0;`
+    : `  col = mix(col, vec3(0.93, 0.93, 0.91), mw);
   col = mix(col, vec3(0.80, 0.58, 0.07), my);
-  float paint = max(mw, my);
+  float paint = max(mw, my);`}
   // the grain fades out with distance: far away it only shimmers (the ground seems to shake while driving)
   float fadeD = 1.0 - smoothstep(22.0, 80.0, length(cameraPosition - vWPos));
   diffuseColor.rgb = col * mix(vec3(1.0), texture2D(detailMap, vMapUv * detailRepeat).rgb * 2.0, detailStrength * fadeD * (1.0 - 0.6 * paint));
@@ -352,7 +358,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
         fieldImage = mat.map.image as CanvasImageSource;
       }
       if (mesh.name === 'Ground') {
-        asphaltMat ??= bakedMaterial(mat.map, asphaltGrain, asphaltRepeat, 0.4, 'asphalt', sunDir);
+        asphaltMat ??= bakedMaterial(mat.map, asphaltGrain, asphaltRepeat, 0.4, 'asphalt', sunDir, !!assets.markings);
         mesh.material = asphaltMat;
       } else {
         grassMat ??= bakedMaterial(mat.map, grassGrain, grassRepeat, 0.55, 'grass', sunDir);
@@ -465,6 +471,9 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   blob.rotation.x = -Math.PI / 2;
   blob.renderOrder = 1;
   scene.add(blob);
+
+  // Road paint: crisp geometry on the asphalt (the bake only carries the asphalt itself).
+  if (assets.markings) scene.add(buildMarkings(assets.markings));
 
   // Photoreal tree impostors (Poly Haven models rendered in Blender).
   buildTrees(scene, meta.trees, assets.treeSprites, assets.treeTextures, quality);

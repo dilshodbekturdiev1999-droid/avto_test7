@@ -94,21 +94,21 @@ export const COBALT: VehicleProfile = {
 // Prepared by blender/prepare_car.py: car_<id>.json holds the measured rig
 // (wheels, bumpers, size, lamps) and replaces the geometry numbers below; what
 // stays from here is the handling.
-export const TRACKER: VehicleProfile = {
+export const ONIX: VehicleProfile = {
   ...COBALT,
-  id: 'tracker',
-  name: 'Chevrolet Tracker',
-  file: 'car_tracker',
-  credit: '2022 Chevrolet Tracker RS 335T (Sketchfab, CC BY 4.0)',
+  id: 'onix',
+  name: 'Chevrolet Onix',
+  file: 'car_onix',
+  credit: 'Chevrolet Onix — uzb_rx7 (Sketchfab, CC BY 4.0)',
   defaultColor: 0xeeeeea,
-  mass: 1300,
-  engineForce: 1800,
+  mass: 1150,
+  engineForce: 1700,
   engine: 'turbo3',
   ...gears(28),
   maxSteer: 0.56,
-  mirror: { x: 1.0, y: 1.12, z: -0.45 },
+  mirror: { x: 0.98, y: 1.04, z: -0.7 },
   chaseDist: 6.6,
-  chaseHeight: 2.5,
+  chaseHeight: 2.4,
 };
 
 export const MALIBU: VehicleProfile = {
@@ -149,7 +149,7 @@ export const ISUZU: VehicleProfile = {
   suspension: { rest: 0.26, stiffness: 46, travel: 0.22, maxForce: 45000 },
 };
 
-export const VEHICLES: VehicleProfile[] = [COBALT, TRACKER, MALIBU, ISUZU];
+export const VEHICLES: VehicleProfile[] = [COBALT, ONIX, MALIBU, ISUZU];
 
 /** Rig measured by prepare_car.py (wheel hubs, bumpers, width, height). */
 export interface CarRigJson {

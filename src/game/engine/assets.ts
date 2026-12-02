@@ -34,6 +34,8 @@ export interface GameAssets {
   /** Rig measured by prepare_car.py (null for older cars). */
   carRig: import('./vehicles').CarRigJson | null;
   meta: AutodromeMeta;
+  /** Road paint as vectors (blender/make_markings.py); null for an old cache without it. */
+  markings: import('./markings').MarkingsJson | null;
   treeSprites: Record<string, { width: number; height: number; cols: number; rows: number }>;
   treeTextures: Record<string, THREE.Texture>;
   /** Real sky photo (Poly Haven CC0): reflections, background and where its sun sits. */
@@ -118,7 +120,7 @@ export async function loadGameAssets(
     skid.wrapS = THREE.RepeatWrapping;
     return { env, bg, sun: new THREE.Vector3(...info.sun), skid };
   };
-  const [autodrome, campus, campusInfo, trees, car, meta, env, carRigBuf] = await Promise.all([
+  const [autodrome, campus, campusInfo, trees, car, meta, env, carRigBuf, markings] = await Promise.all([
     gltf('autodrome.glb'),
     gltf('campus.glb').catch(() => null),
     json<{ trees: TreeSpot[] }>('campus.json').catch(() => null),
@@ -127,6 +129,7 @@ export async function loadGameAssets(
     json<AutodromeMeta>('autodrome.json'),
     loadEnv(),
     gameFileOptional(`${carFile}.json`),
+    json<import('./markings').MarkingsJson>('markings.json').catch(() => null),
   ]);
   done = true;
   onProgress(1);
@@ -144,6 +147,7 @@ export async function loadGameAssets(
     car,
     carRig,
     meta,
+    markings,
     treeSprites: trees.sprites,
     treeTextures: trees.textures,
     envMap: env.env,
