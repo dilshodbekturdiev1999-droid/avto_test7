@@ -474,6 +474,8 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   const model = assets.car.scene;
   const paint: THREE.MeshPhysicalMaterial[] = [];
   const glassMats: THREE.MeshPhysicalMaterial[] = [];
+  /** the car's sideways axis in world space, for the window shader (only side windows reflect) */
+  const glassRight = { value: new THREE.Vector3(1, 0, 0) };
   const matte = new Map<string, THREE.MeshLambertMaterial>();
   // Lamps: every car names them the same (prepare_car.py); the Cobalt's own names map onto them.
   const LAMP_OF: Record<string, LampKind> = {
@@ -534,15 +536,35 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     const isGlass = windows.test(m.name);
     if (isGlass) {
       if (!glassMats.includes(m)) glassMats.push(m);
+      // real tinted glass: dark neutral, not metal, the cabin does not show through
       m.map = null;
       m.transmission = 0;
-      m.color.setHex(0x767d86);
-      m.metalness = 0.85;
+      m.color.setHex(0x2c3034);
+      m.metalness = 0;
       m.roughness = 0.05;
       m.transparent = true;
-      m.opacity = 0.96;
+      m.opacity = 0.9;
       m.depthWrite = false;
-      m.envMapIntensity = 1.4;
+      m.envMapIntensity = 1.2;
+      // only the side windows reflect; the windscreen and the rear window keep a faint sky glint
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.carRight = glassRight;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vGlassN;')
+          .replace('#include <fog_vertex>', '#include <fog_vertex>\nvGlassN = normalize(mat3(modelMatrix) * objectNormal);');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vGlassN;\nuniform vec3 carRight;')
+          .replace(
+            '#include <lights_fragment_maps>',
+            `#include <lights_fragment_maps>
+#if defined( RE_IndirectSpecular )
+  // a tinted pane takes the colour out of what it reflects (no blue windows)
+  radiance = mix(vec3(dot(radiance, vec3(0.299, 0.587, 0.114))), radiance, 0.45);
+  radiance *= mix(0.2, 1.0, smoothstep(0.55, 0.8, abs(dot(normalize(vGlassN), carRight))));
+#endif`,
+          );
+      };
+      m.customProgramCacheKey = () => 'tinted-glass';
       m.needsUpdate = true;
       mesh.renderOrder = 2;
       mesh.castShadow = false;
@@ -551,13 +573,13 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     else if (!isGlass && m.name !== 'Paint' && m.envMapIntensity > 0.8) m.envMapIntensity = 0.8;
   });
   carRoot.add(model);
-  // Real reflections in the side windows: a small cube map of what is around the car (road, buildings, trees,
-  // sky) is re-rendered every few frames without the car itself and used as the glass's environment.
-  const reflectOn = quality !== 'low';
-  const cubeRT = reflectOn ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
-  const cubeCam = cubeRT ? new THREE.CubeCamera(0.15, 500, cubeRT) : null;
-  if (cubeRT) for (const g of glassMats) { g.envMap = cubeRT.texture; g.envMapIntensity = 1.8; }
-  let reflectTick = 0;
+  // Reflections in the side windows. Computers: a small cube map of what is around the car, ONE face per frame in
+  // turn (an even load, no heavy frame every few frames). Phones and weak devices: the sky (scene.environment), free.
+  const cubeRT = quality === 'high' ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
+  const cubeCam = cubeRT ? new THREE.CubeCamera(0.15, 150, cubeRT) : null;
+  if (cubeRT) for (const g of glassMats) g.envMap = cubeRT.texture;
+  let cubeFace = -1; // -1: not filled yet
+  let cubeTick = 0;
   const wheels = ['fl', 'fr', 'rl', 'rr'].map((k, i) => {
     const w = model.getObjectByName('wheel_' + k)!;
     // Re-parent each wheel under a steering pivot so spin and steer compose cleanly:
@@ -718,12 +740,25 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
       },
     },
     renderFrame(mirrors, mirrorTick) {
-      if (cubeCam && reflectTick++ % 5 === 0) {
+      glassRight.value.set(1, 0, 0).applyQuaternion(carRoot.quaternion);
+      // one cube face every other frame: the reflection refreshes 5 times a second at 60 fps, at an even small cost
+      if (cubeCam && cubeRT && (cubeFace < 0 || (cubeTick++ & 1) === 0)) {
         carRoot.visible = false;
         cubeCam.position.set(carRoot.position.x, carRoot.position.y + 1.1, carRoot.position.z);
         const auto0 = renderer.shadowMap.autoUpdate;
         renderer.shadowMap.autoUpdate = false;
-        cubeCam.update(renderer, scene);
+        if (cubeFace < 0) {
+          cubeCam.update(renderer, scene); // the first time: all six faces (also sets up the face cameras)
+          cubeFace = 0;
+        } else {
+          cubeCam.updateMatrixWorld();
+          const prev = renderer.getRenderTarget();
+          renderer.setRenderTarget(cubeRT, cubeFace);
+          renderer.render(scene, cubeCam.children[cubeFace] as THREE.Camera);
+          renderer.setRenderTarget(prev);
+          cubeFace = (cubeFace + 1) % 6;
+          if (cubeFace === 0) cubeRT.texture.needsPMREMUpdate = true;
+        }
         renderer.shadowMap.autoUpdate = auto0;
         carRoot.visible = true;
       }
