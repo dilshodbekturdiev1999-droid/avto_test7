@@ -497,7 +497,9 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     mesh.castShadow = quality !== 'low';
-    mesh.receiveShadow = quality === 'high';
+    // The Onix (a game-ripped model) has inner panels right under its skin: their shadow lands on
+    // the paint as grey blotches, so its body takes no shadows (it still casts one on the ground).
+    mesh.receiveShadow = quality === 'high' && profile.id !== 'onix';
     const m = mesh.material as THREE.MeshPhysicalMaterial;
     if (!m || !m.name) return;
     // Blender numbers repeated names on export (HeadLamp.001); the rig name is the part before

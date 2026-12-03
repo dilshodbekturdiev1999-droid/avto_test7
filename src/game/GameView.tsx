@@ -94,8 +94,12 @@ export default function GameView({
   const touch = useRef(isTouchDevice()).current;
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight });
-  // the one-row button strip (~330 px) meets the gear selector below ~960 px width
-  const narrow = vp.w < 960 && !touch;
+  // Touch controls on any touch screen (phones and tablets of every size).
+  const touchUi = touch || (window.matchMedia?.('(pointer: coarse)').matches ?? false);
+  // Controls grow with the screen: 1 on a ~390 px tall phone held sideways, up to 1.5 on tablets.
+  const ui = touchUi ? Math.min(1.7, Math.max(0.9, Math.min(vp.h / 390, vp.w / 700))) : 1;
+  // the one-row button strip (~330 px) meets the gear selector below ~960 px width: two rows there
+  const narrow = vp.w / ui < 960;
   const wheelSvgRef = useRef<SVGSVGElement>(null);
   const brakePedRef = useRef<HTMLDivElement>(null);
   const gasPedRef = useRef<HTMLDivElement>(null);
@@ -106,7 +110,7 @@ export default function GameView({
   const penRef = useRef<HTMLSpanElement>(null);
   const rotateBlock = touch && portrait;
   // phones get a slightly smaller wheel so the car and the road stay in view
-  const wheelSize = touch ? 124 : 146;
+  const wheelSize = Math.round((touchUi ? 124 : 146) * ui);
   const [mirrors, setMirrors] = useState(false);
   const [signal, setSignalState] = useState<-1 | 0 | 1>(0);
   const [hazard, setHazard] = useState(false);
@@ -832,25 +836,18 @@ export default function GameView({
           })}
 
           {/* Top bar */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between pt-[max(0.6rem,env(safe-area-inset-top))]" style={{ paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
-            <div className="pointer-events-auto flex items-start gap-2">
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between pt-[max(0.6rem,env(safe-area-inset-top),calc(var(--tg-safe-area-inset-top,0px)+var(--tg-content-safe-area-inset-top,0px)))]" style={{ paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
+            <div className="pointer-events-auto flex items-start gap-2" style={{ transform: `scale(${ui})`, transformOrigin: 'top left' }}>
               <button onClick={onExit} className={`${roundBtn} ${panel}`} aria-label={t('Орқага', 'Назад')}>
                 <ArrowLeft className="h-5 w-5" />
               </button>
               <canvas ref={miniRef} width={92} height={106} className="h-[80px] w-[70px] rounded-2xl border-2 border-white shadow-[0_2px_12px_rgba(15,23,42,0.22)]" />
             </div>
 
-            {touch ? (
-              // Phone: a car-screen style readout (big digits, gear, speed bar) instead of the round dial
-              <div className="absolute left-1/2 -translate-x-1/2 overflow-hidden rounded-[20px] bg-slate-900/80 px-4 pb-2 pt-1.5 text-white shadow-[0_4px_18px_rgba(15,23,42,0.35)] backdrop-blur-sm">
-                <div className="flex items-end gap-2">
-                  <div ref={speedRef} className="min-w-[2ch] text-right text-[40px] font-semibold tabular-nums leading-[1]" style={{ fontFamily: "'Montserrat Variable', Inter, sans-serif" }}>0</div>
-                  <div className="pb-1 text-[11px] font-medium leading-none text-white/65">km/h</div>
-                  <div className="mb-1 ml-1 grid h-6 w-6 place-items-center rounded-md text-xs font-bold" style={{ background: gear === 'R' ? '#ef4444' : gear === 'N' ? 'rgba(255,255,255,0.18)' : BLUE }}>{gear}</div>
-                </div>
-                <div className="mt-1 h-[3px] w-full overflow-hidden rounded-full bg-white/20">
-                  <div ref={barRef} className="h-full w-full origin-left rounded-full" style={{ background: BLUE, transform: 'scaleX(0)', boxShadow: '0 0 8px #3b82f6' }} />
-                </div>
+            {touchUi ? (
+              // Touch screens: just the number, like the speed projected on a modern car's windscreen
+              <div className="absolute left-1/2 -translate-x-1/2 text-white" style={{ textShadow: '0 1px 2px rgba(15,23,42,0.55), 0 0 14px rgba(15,23,42,0.35)' }}>
+                <div ref={speedRef} className="text-center font-semibold tabular-nums leading-[1]" style={{ fontFamily: "'Montserrat Variable', Inter, sans-serif", fontSize: Math.round(44 * ui) }}>0</div>
               </div>
             ) : (
             <div className={`absolute left-1/2 flex h-[70px] w-[70px] -translate-x-1/2 flex-col items-center justify-center rounded-full ${panel}`}>
@@ -863,7 +860,7 @@ export default function GameView({
             </div>
             )}
 
-            <div className="pointer-events-auto flex items-start gap-2">
+            <div className="pointer-events-auto flex items-start gap-2" style={{ transform: `scale(${ui})`, transformOrigin: 'top right' }}>
               <div className={`flex h-11 items-center rounded-full px-3.5 text-sm font-semibold tabular-nums ${panel}`}>
                 <span ref={timeRef}>0:00</span>
               </div>
@@ -960,19 +957,19 @@ export default function GameView({
 
           {/* Car controls (belt, engine, parking brake) above the light switches */}
           {/* narrow phones (iPhone in landscape): two rows, so the gear selector never covers them */}
-          <div className={`absolute left-1/2 flex -translate-x-1/2 items-center ${touch ? 'gap-1' : 'gap-1.5'} ${narrow ? 'flex-col' : ''}`} style={{ bottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
+          <div className={`absolute left-1/2 flex items-center ${touchUi ? 'gap-1' : 'gap-1.5'} ${narrow ? 'flex-col' : ''}`} style={{ bottom: 'calc(12px + env(safe-area-inset-bottom))', transform: `translateX(-50%) scale(${ui})`, transformOrigin: 'bottom center' }}>
             <div className="flex gap-1.5">
               {([
                 { key: 'belt', on: belt, icon: <BeltIcon className="h-5 w-5" />, act: () => setBelt((v) => !v), label: t('Камар', 'Ремень'), kind: 'blue' as const },
                 { key: 'engine', on: engineOn, icon: <KeyRound className="h-5 w-5" />, act: () => setEngineOn((v) => !v), label: t('Двигатель', 'Двигатель'), kind: 'blue' as const },
                 { key: 'hand', on: handbrake, icon: <CircleParking className="h-5 w-5" />, act: () => setHandbrake((v) => !v), label: t('Қўл тормози', 'Ручник'), kind: 'red' as const },
               ]).map((b) => (
-                <button key={b.key} onClick={() => { soundRef.current?.unlock(); b.act(); }} aria-label={b.label} className={`${touch ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
+                <button key={b.key} onClick={() => { soundRef.current?.unlock(); b.act(); }} aria-label={b.label} className={`${touchUi ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
                   {b.icon}
                 </button>
               ))}
             </div>
-            {!narrow && !(touch && vp.w < 800) && <div className="mx-0.5 h-7 w-px bg-white/70" />}
+            {!narrow && <div className="mx-0.5 h-7 w-px bg-white/70" />}
             <div className="flex gap-1.5">
               {([
                 { key: 'mirrors', on: mirrors, icon: <FlipHorizontal2 className="h-5 w-5" />, act: () => setMirrors((v) => !v), label: t('Кўзгу', 'Зеркала'), kind: 'blue' as const },
@@ -980,7 +977,7 @@ export default function GameView({
                 { key: 'hazard', on: hazard, icon: <TriangleAlert className="h-5 w-5" />, act: () => { setHazard((v) => !v); setSignalState(0); }, label: t('Авария', 'Аварийка'), kind: 'red' as const },
                 { key: 'right', on: signal === 1 && !hazard, icon: <ArrowBigRight className="h-5 w-5" />, act: () => { setHazard(false); setSignalState((v) => (v === 1 ? 0 : 1)); }, label: t('Ўнг', 'Вправо'), kind: 'amber' as const },
               ]).map((b) => (
-                <button key={b.key} onClick={() => { soundRef.current?.unlock(); b.act(); }} aria-label={b.label} className={`${touch ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
+                <button key={b.key} onClick={() => { soundRef.current?.unlock(); b.act(); }} aria-label={b.label} className={`${touchUi ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
                   {b.icon}
                 </button>
               ))}
@@ -988,7 +985,7 @@ export default function GameView({
           </div>
 
           {/* Gear selector */}
-          <div className={`absolute bottom-4 flex flex-col gap-1 rounded-2xl p-1.5 ${panel}`} style={{ [padSide]: `calc(max(0.75rem, env(safe-area-inset-${padSide})) + ${wheelSize + 28}px)`, marginBottom: 'env(safe-area-inset-bottom)' }}>
+          <div className={`absolute bottom-4 flex flex-col gap-1 rounded-2xl p-1.5 ${panel}`} style={{ [padSide]: `calc(max(0.75rem, env(safe-area-inset-${padSide})) + ${wheelSize + 28}px)`, marginBottom: 'env(safe-area-inset-bottom)', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
             {(['R', 'N', '1', '2'] as Gear[]).map((g) => (
               <button
                 key={g}
@@ -1002,7 +999,7 @@ export default function GameView({
           </div>
 
           {/* Pedals */}
-          <div className={`absolute bottom-3 flex items-end gap-3 ${hand === 'right' ? 'flex-row-reverse' : ''}`} style={{ [padSide]: `max(1rem, env(safe-area-inset-${padSide}))`, marginBottom: 'env(safe-area-inset-bottom)' }}>
+          <div className={`absolute bottom-3 flex items-end gap-3 ${hand === 'right' ? 'flex-row-reverse' : ''}`} style={{ [padSide]: `max(1rem, env(safe-area-inset-${padSide}))`, marginBottom: 'env(safe-area-inset-bottom)', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
             <div {...pedal('brake')} ref={brakePedRef} className="group flex flex-col items-center" style={{ touchAction: 'none' }}>
               <div className={`flex h-[78px] w-[84px] flex-col justify-evenly rounded-2xl px-3 transition-transform group-active:scale-95 group-data-[on=1]:scale-95 ${panel}`}>
                 {[0, 1, 2, 3].map((i) => <div key={i} className="h-1.5 rounded-full bg-slate-300 group-active:bg-red-400 group-data-[on=1]:bg-red-400" />)}
