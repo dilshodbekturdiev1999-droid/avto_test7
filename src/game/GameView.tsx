@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { buzz, lockLandscape, unlockOrientation } from './engine/platform';
-import { isTouchDevice, pickQuality } from './engine/device';
+import { gpuLabel, isTouchDevice, pickQuality } from './engine/device';
 import { ArrowBigLeft, ArrowBigRight, ArrowLeft, Camera, CircleParking, FlipHorizontal2, KeyRound, Menu, RotateCcw, Smartphone, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
 import { useT } from '@/hooks/useT';
 import { loadGameAssets } from './engine/assets';
@@ -43,6 +43,51 @@ const BLUE = '#2563EB';
 const panel = 'bg-white/90 text-slate-900 shadow-[0_2px_12px_rgba(15,23,42,0.22)]';
 const roundBtn = 'grid h-10 w-10 place-items-center rounded-full transition-colors active:scale-95';
 const phoneBtn = 'grid h-9 w-9 place-items-center rounded-full transition-colors active:scale-95';
+
+/** Notch / Telegram side insets in px (index.css --safe-left / --safe-right). */
+function readSideInsets() {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:var(--safe-left,0px);padding-right:var(--safe-right,0px)';
+  document.body.appendChild(el);
+  const cs = getComputedStyle(el);
+  const m = { l: Math.round(parseFloat(cs.paddingLeft) || 0), r: Math.round(parseFloat(cs.paddingRight) || 0) };
+  el.remove();
+  return m;
+}
+
+/**
+ * Where the touch controls go, from the real screen size and its notch insets, so that no
+ * group ever touches another: wheel on one side; pedals, then the gear selector on the other;
+ * the button strip centred in the room left between them (one row if it fits, else two).
+ * When even that does not fit, everything is scaled down until it does.
+ */
+export function layoutControls(w: number, h: number, touchUi: boolean, ins: { l: number; r: number }, hand: 'left' | 'right') {
+  const wheelIns = hand === 'left' ? ins.l : ins.r;
+  const padIns = hand === 'left' ? ins.r : ins.l;
+  const GAP = 12;
+  let ui = touchUi ? Math.min(1.7, Math.max(0.9, Math.min(h / 390, w / 700))) : 1;
+  for (;;) {
+    const wheel = Math.round((touchUi ? 124 : 146) * ui);
+    const wheelOff = Math.max(12, wheelIns + 6);
+    const padOff = Math.max(16, padIns + 6);
+    const pedals = 156 * ui; // brake 84 + gap 12 + gas 60
+    const gearOff = Math.round(padOff + pedals + GAP);
+    const gear = 52 * ui;
+    const from = wheelOff + wheel + GAP; // free room, measured from the wheel's side
+    const to = w - (gearOff + gear + GAP);
+    const room = to - from;
+    const one = (touchUi ? 295 : 330) * ui;
+    const two = (touchUi ? 162 : 178) * ui;
+    const twoRows = room < one;
+    const fits = room >= (twoRows ? two : one);
+    if (fits || ui <= 0.7) {
+      const mid = from + room / 2;
+      const stripX = Math.round(hand === 'left' ? mid : w - mid);
+      return { ui, wheel, wheelOff, padOff, gearOff, twoRows, stripX };
+    }
+    ui = Math.round((ui - 0.05) * 100) / 100;
+  }
+}
 
 export default function GameView({
   setup,
@@ -96,10 +141,11 @@ export default function GameView({
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight });
   // Touch controls on any touch screen (phones and tablets of every size).
   const touchUi = touch || (window.matchMedia?.('(pointer: coarse)').matches ?? false);
-  // Controls grow with the screen: 1 on a ~390 px tall phone held sideways, up to 1.5 on tablets.
-  const ui = touchUi ? Math.min(1.7, Math.max(0.9, Math.min(vp.h / 390, vp.w / 700))) : 1;
-  // the one-row button strip (~330 px) meets the gear selector below ~960 px width: two rows there
-  const narrow = vp.w / ui < 960;
+  // Real screen edges: notch / Telegram insets (px), measured from --safe-* (index.css).
+  const [ins, setIns] = useState({ l: 0, r: 0 });
+  const lay = layoutControls(vp.w, vp.h, touchUi, ins, hand);
+  const ui = lay.ui;
+  const narrow = lay.twoRows;
   const wheelSvgRef = useRef<SVGSVGElement>(null);
   const brakePedRef = useRef<HTMLDivElement>(null);
   const gasPedRef = useRef<HTMLDivElement>(null);
@@ -110,7 +156,7 @@ export default function GameView({
   const penRef = useRef<HTMLSpanElement>(null);
   const rotateBlock = touch && portrait;
   // phones get a slightly smaller wheel so the car and the road stay in view
-  const wheelSize = Math.round((touchUi ? 124 : 146) * ui);
+  const wheelSize = lay.wheel;
   const [mirrors, setMirrors] = useState(false);
   const [signal, setSignalState] = useState<-1 | 0 | 1>(0);
   const [hazard, setHazard] = useState(false);
@@ -180,10 +226,15 @@ export default function GameView({
     const update = () => {
       setPortrait(window.innerHeight > window.innerWidth);
       setVp({ w: window.innerWidth, h: window.innerHeight });
+      const m = readSideInsets();
+      setIns((o) => (o.l === m.l && o.r === m.r ? o : m));
     };
+    update();
+    const poll = window.setInterval(update, 1000);
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
     return () => {
+      window.clearInterval(poll);
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', update);
     };
@@ -264,6 +315,10 @@ export default function GameView({
         let frameClock = 0;
         let runClock = 0;
         let raised = false;
+        let slow = 0; // 3-second windows in a row under 45 fps
+        let perfSent = false;
+        let fpsSum = 0;
+        let fpsN = 0;
         // physics pose before / after the last step, drawn interpolated
         const prevP = new THREE.Vector3();
         const curP = new THREE.Vector3();
@@ -388,10 +443,20 @@ export default function GameView({
             frames = 0;
             frameClock = 0;
             let next = ratio;
-            if (fps < 42) next = Math.max(minRatio, ratio - 0.25);
+            if (runClock > 3) { fpsSum += fps; fpsN++; }
+            // lower the sharpness only when it is really slow (6 s in a row), and gently
+            slow = fps < 45 ? slow + 1 : 0;
+            if (slow >= 2) { next = Math.max(minRatio, Math.round((ratio - 0.15) * 100) / 100); slow = 0; }
             else if (fps > 58 && !raised && runClock > 8 && ratio < maxRatio) {
               next = Math.min(maxRatio, ratio + 0.25);
               raised = true;
+            }
+            // one line per game on phones/tablets: how smooth it really is (client_errors 'game-perf')
+            if (!perfSent && runClock > 15 && touchUi && fpsN > 0) {
+              perfSent = true;
+              const avg = Math.round(fpsSum / fpsN);
+              void import('@/lib/clientLog').then((m) => m.logClientError('game-perf', quality,
+                `fps=${avg} ratio=${ratio} dpr=${window.devicePixelRatio} win=${window.innerWidth}x${window.innerHeight} car=${profile.id} gpu=${gpuLabel()}`));
             }
             if (next !== ratio) {
               ratio = next;
@@ -799,7 +864,7 @@ export default function GameView({
     },
   });
 
-  const top = 'calc(max(0.6rem, env(safe-area-inset-top)) + 86px)';
+  const top = 'calc(max(0.6rem, var(--safe-top)) + 86px)';
   const onOff = (on: boolean, kind: 'blue' | 'red' | 'amber' = 'blue') =>
     on ? (kind === 'red' ? 'bg-red-500 text-white' : kind === 'amber' ? 'bg-amber-400 text-slate-900' : 'text-white') : panel;
   const onStyle = (on: boolean, kind: 'blue' | 'red' | 'amber' = 'blue') => (on && kind === 'blue' ? { background: BLUE } : undefined);
@@ -836,7 +901,7 @@ export default function GameView({
           })}
 
           {/* Top bar */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between pt-[max(0.6rem,env(safe-area-inset-top),calc(var(--tg-safe-area-inset-top,0px)+var(--tg-content-safe-area-inset-top,0px)))]" style={{ paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between pt-[max(0.6rem,var(--safe-top))]" style={{ paddingLeft: 'max(0.75rem, var(--safe-left))', paddingRight: 'max(0.75rem, var(--safe-right))' }}>
             <div className="pointer-events-auto flex items-start gap-2" style={{ transform: `scale(${ui})`, transformOrigin: 'top left' }}>
               <button onClick={onExit} className={`${roundBtn} ${panel}`} aria-label={t('Орқага', 'Назад')}>
                 <ArrowLeft className="h-5 w-5" />
@@ -846,7 +911,7 @@ export default function GameView({
 
             {touchUi ? (
               // Touch screens: just the number, like the speed projected on a modern car's windscreen
-              <div className="absolute left-1/2 -translate-x-1/2 text-white" style={{ textShadow: '0 1px 2px rgba(15,23,42,0.55), 0 0 14px rgba(15,23,42,0.35)' }}>
+              <div className="absolute left-1/2 -translate-x-1/2 text-white" style={{ top: 'max(0.4rem, env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px))', textShadow: '0 1px 2px rgba(15,23,42,0.55), 0 0 14px rgba(15,23,42,0.35)' }}>
                 <div ref={speedRef} className="text-center font-semibold tabular-nums leading-[1]" style={{ fontFamily: "'Montserrat Variable', Inter, sans-serif", fontSize: Math.round(44 * ui) }}>0</div>
               </div>
             ) : (
@@ -942,7 +1007,7 @@ export default function GameView({
             onPointerUp={onWheelUp}
             onPointerCancel={onWheelUp}
             className="absolute bottom-3"
-            style={{ width: wheelSize, height: wheelSize, [wheelSide]: `max(0.75rem, env(safe-area-inset-${wheelSide}))`, marginBottom: 'env(safe-area-inset-bottom)', touchAction: 'none' }}
+            style={{ width: wheelSize, height: wheelSize, [wheelSide]: lay.wheelOff, marginBottom: 'var(--safe-bottom)', touchAction: 'none' }}
           >
             <svg ref={wheelSvgRef} viewBox="0 0 100 100" className="h-full w-full drop-shadow-[0_4px_10px_rgba(15,23,42,0.35)]">
               <circle cx="50" cy="50" r="43" fill="none" stroke="#1e293b" strokeWidth="9" />
@@ -957,7 +1022,7 @@ export default function GameView({
 
           {/* Car controls (belt, engine, parking brake) above the light switches */}
           {/* narrow phones (iPhone in landscape): two rows, so the gear selector never covers them */}
-          <div className={`absolute left-1/2 flex items-center ${touchUi ? 'gap-1' : 'gap-1.5'} ${narrow ? 'flex-col' : ''}`} style={{ bottom: 'calc(12px + env(safe-area-inset-bottom))', transform: `translateX(-50%) scale(${ui})`, transformOrigin: 'bottom center' }}>
+          <div className={`absolute flex items-center ${touchUi ? 'gap-1' : 'gap-1.5'} ${narrow ? 'flex-col' : ''}`} style={{ left: lay.stripX, bottom: 'calc(12px + var(--safe-bottom))', transform: `translateX(-50%) scale(${ui})`, transformOrigin: 'bottom center' }}>
             <div className="flex gap-1.5">
               {([
                 { key: 'belt', on: belt, icon: <BeltIcon className="h-5 w-5" />, act: () => setBelt((v) => !v), label: t('Камар', 'Ремень'), kind: 'blue' as const },
@@ -985,7 +1050,7 @@ export default function GameView({
           </div>
 
           {/* Gear selector */}
-          <div className={`absolute bottom-4 flex flex-col gap-1 rounded-2xl p-1.5 ${panel}`} style={{ [padSide]: `calc(max(0.75rem, env(safe-area-inset-${padSide})) + ${wheelSize + 28}px)`, marginBottom: 'env(safe-area-inset-bottom)', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
+          <div className={`absolute flex flex-col gap-1 rounded-2xl p-1.5 ${panel}`} style={{ [padSide]: lay.gearOff, bottom: 'calc(16px + var(--safe-bottom))', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
             {(['R', 'N', '1', '2'] as Gear[]).map((g) => (
               <button
                 key={g}
@@ -999,7 +1064,7 @@ export default function GameView({
           </div>
 
           {/* Pedals */}
-          <div className={`absolute bottom-3 flex items-end gap-3 ${hand === 'right' ? 'flex-row-reverse' : ''}`} style={{ [padSide]: `max(1rem, env(safe-area-inset-${padSide}))`, marginBottom: 'env(safe-area-inset-bottom)', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
+          <div className={`absolute flex items-end gap-3 ${hand === 'right' ? 'flex-row-reverse' : ''}`} style={{ [padSide]: lay.padOff, bottom: 'calc(12px + var(--safe-bottom))', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
             <div {...pedal('brake')} ref={brakePedRef} className="group flex flex-col items-center" style={{ touchAction: 'none' }}>
               <div className={`flex h-[78px] w-[84px] flex-col justify-evenly rounded-2xl px-3 transition-transform group-active:scale-95 group-data-[on=1]:scale-95 ${panel}`}>
                 {[0, 1, 2, 3].map((i) => <div key={i} className="h-1.5 rounded-full bg-slate-300 group-active:bg-red-400 group-data-[on=1]:bg-red-400" />)}

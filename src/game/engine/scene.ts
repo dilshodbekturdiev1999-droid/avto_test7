@@ -9,6 +9,7 @@ import { buildTrees } from './trees';
 import { COBALT, type VehicleProfile } from './vehicles';
 import { gameFile } from './preload';
 import { depthInIsland, onIsland } from './course';
+import { isTouchDevice } from './device';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -586,7 +587,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   carRoot.add(model);
   // Reflections in the side windows. Computers: a small cube map of what is around the car, ONE face per frame in
   // turn (an even load, no heavy frame every few frames). Phones and weak devices: the sky (scene.environment), free.
-  const cubeRT = quality === 'high' ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
+  const cubeRT = quality === 'high' && !isTouchDevice() ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
   const cubeCam = cubeRT ? new THREE.CubeCamera(0.15, 150, cubeRT) : null;
   if (cubeRT) for (const g of glassMats) g.envMap = cubeRT.texture;
   let cubeFace = -1; // -1: not filled yet

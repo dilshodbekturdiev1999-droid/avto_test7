@@ -30,7 +30,9 @@ export default function AvtodromPage() {
     const html = document.documentElement;
     const bg = html.style.backgroundColor;
     html.style.backgroundColor = '#dfe7f1';
+    html.classList.add('game-open');
     return () => {
+      html.classList.remove('game-open');
       if (meta && before !== null) meta.setAttribute('content', before);
       html.style.backgroundColor = bg;
     };
