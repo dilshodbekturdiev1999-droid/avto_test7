@@ -308,8 +308,11 @@ export default function GameView({
         // Sharp picture at the screen's density; lowered only if the frame rate really
         // drops (measured over 3 s), raised back at most once, so it never pumps.
         const maxRatio = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : quality === 'medium' ? 2 : 1.25);
-        const minRatio = Math.min(quality === 'low' ? 1 : 1.25, maxRatio);
-        let ratio = Math.min(maxRatio, quality === 'low' ? 1 : quality === 'medium' ? 1.75 : 2);
+        // Medium phones (e.g. Mali-G57 Androids: 40-47 fps and up to 30 stutters a game at 1.75, each
+        // lowering of the sharpness is itself a stutter) start right away where they hold 60.
+        const weakTouch = touchUi && quality === 'medium';
+        const minRatio = Math.min(quality === 'low' ? 1 : weakTouch ? 1.1 : 1.25, maxRatio);
+        let ratio = Math.min(maxRatio, quality === 'low' ? 1 : weakTouch ? 1.35 : quality === 'medium' ? 1.75 : 2);
         gs.renderer.setPixelRatio(ratio);
         let frames = 0;
         let frameClock = 0;
