@@ -307,7 +307,7 @@ export default function GameView({
 
         // Sharp picture at the screen's density; lowered only if the frame rate really
         // drops (measured over 3 s), raised back at most once, so it never pumps.
-        const maxRatio = Math.min(window.devicePixelRatio || 1, quality === 'high' ? (touchUi ? 2.5 : 2) : quality === 'medium' ? 2 : 1.25);
+        const maxRatio = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : quality === 'medium' ? 2 : 1.25);
         const minRatio = Math.min(quality === 'low' ? 1 : 1.25, maxRatio);
         let ratio = Math.min(maxRatio, quality === 'low' ? 1 : quality === 'medium' ? 1.75 : 2);
         gs.renderer.setPixelRatio(ratio);
@@ -472,7 +472,7 @@ export default function GameView({
             // lower the sharpness only when it is really slow (6 s in a row), and gently
             slow = fps < 45 ? slow + 1 : 0;
             if (slow >= 2) { next = Math.max(minRatio, Math.round((ratio - 0.15) * 100) / 100); slow = 0; }
-            else if (fps > 58 && !raised && runClock > 8 && ratio < maxRatio) {
+            else if (fps > 58 && !raised && !touchUi && runClock > 8 && ratio < maxRatio) {
               next = Math.min(maxRatio, ratio + 0.25);
               raised = true;
             }

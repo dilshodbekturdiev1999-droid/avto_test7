@@ -607,9 +607,9 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   carRoot.add(model);
   // Reflections in the side windows. Computers: a small cube map of what is around the car, ONE face per frame in
   // turn (an even load, no heavy frame every few frames). Phones and weak devices: the sky (scene.environment), free.
-  // (strong phones get 'high' too: their cube refreshes a face every 3rd frame)
-  const cubeRT = quality === 'high' ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
-  const cubeEvery = isTouchDevice() ? 3 : 2;
+  // Phones keep the sky: the live cube (and its PMREM rebuild) cost his iPhone ~6 fps and stutters.
+  const cubeRT = quality === 'high' && !isTouchDevice() ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
+  const cubeEvery = 2;
   const cubeCam = cubeRT ? new THREE.CubeCamera(0.15, 150, cubeRT) : null;
   if (cubeRT) for (const g of glassMats) g.envMap = cubeRT.texture;
   let cubeFace = -1; // -1: not filled yet
