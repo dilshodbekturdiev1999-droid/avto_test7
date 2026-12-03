@@ -69,7 +69,6 @@ const ProfilePage = () => {
       const newUrl = data.avatar_url;
       setAvatarUrl(newUrl);
       safeStorage.setItem('avatar_url', newUrl);
-      toast({ title: t('Муваффақият', 'Успешно'), description: t('Расм юкланди', 'Фото загружено') });
     } finally {
       setUploading(false);
       e.target.value = '';

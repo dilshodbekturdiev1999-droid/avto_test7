@@ -532,7 +532,6 @@ const AuthPage = () => {
         console.error('progress sync failed (non-fatal):', err);
       }
 
-      toast({ title: 'Муваффақият', description: 'Аккаунт яратилди' });
       navigate(postAuthPath());
     } catch (err) {
       console.error('register failed:', err);
@@ -701,7 +700,6 @@ const AuthPage = () => {
       console.error('progress hydrate failed (non-fatal):', err);
     }
 
-    toast({ title: 'Муваффақият', description: 'Тизимга кирдингиз' });
     navigate(postAuthPath());
   };
 
