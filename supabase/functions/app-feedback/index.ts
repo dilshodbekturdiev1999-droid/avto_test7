@@ -6,7 +6,7 @@ import { validateSession } from '../_shared/session.ts'
 //
 // POST {session_token, device_id, rating 1-5|null, comment, screen, viewport, platform}
 //   -> saved in app_feedback and sent to the admin Telegram chat.
-// POST {action:'setup-menu', url} with the service key as Bearer
+// POST {action:'setup-menu', url, all?} with the service key as Bearer (all: every chat)
 //   -> puts a "Prava On" web-app button in the admin chat's bot menu (only that chat),
 //      and answers who that chat is, so we can check it is the right person.
 // GET with the service key as Bearer -> the last 100 ratings.
@@ -43,6 +43,12 @@ Deno.serve(async (req) => {
 
     if (b.action === 'setup-menu') {
       if (!isAdmin(req)) return json({ error: 'unauthorized' }, 401)
+      if (b.all) {
+        // the bot's default menu button: every chat gets "Prava On"
+        const set = await bot('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Prava On', web_app: { url: String(b.url) } } })
+        const now = await bot('getChatMenuButton', {})
+        return json({ set, now: now.result })
+      }
       const chatId = Deno.env.get('ADMIN_TELEGRAM_CHAT_ID')
       if (!chatId) return json({ error: 'no admin chat' }, 400)
       const chat = await bot('getChat', { chat_id: chatId })

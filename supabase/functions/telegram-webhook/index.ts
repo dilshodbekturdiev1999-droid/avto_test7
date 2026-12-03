@@ -1,6 +1,9 @@
 import { createDb } from '../_shared/db.ts'
 import { getLast7Digits } from '../_shared/phone.ts'
 
+// The app (same build as the browser preview) opened inside Telegram as a Mini App.
+const MINI_APP_URL = 'https://dilshodbekturdiev1999-droid.github.io/prava-on-app-preview/'
+
 const SITE_URL = 'https://prava-on.com/#/auth'
 
 // Embedding verification_id in the return link means the site can resume
@@ -44,7 +47,10 @@ Deno.serve(async (req) => {
     if (typeof message.text === 'string' && message.text.startsWith('/start')) {
       const verificationId = message.text.split(' ')[1]?.trim()
       if (!verificationId) {
-        await sendMessage(chatId, 'Илтимос, сайтдаги ҳаволадан ўтинг.')
+        // Plain /start: the Prava On app opens right here in Telegram (Mini App).
+        await sendMessage(chatId, 'Prava On — ҳайдовчилик гувоҳномаси имтиҳонига тайёргарлик. Иловани шу ерда очинг:', {
+          reply_markup: { inline_keyboard: [[{ text: '📱 Prava On', web_app: { url: MINI_APP_URL } }]] },
+        })
         return new Response('ok')
       }
 
