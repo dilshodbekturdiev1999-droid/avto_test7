@@ -77,10 +77,18 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
   // broadcasting right after login and stops after logout — without a full
   // page reload. 'storage' fires for cross-tab changes; the interval catches
   // same-tab login/logout (localStorage writes don't emit 'storage' locally).
+  // A new photo (uploaded here, or brought by session-check from another device) is sent to
+  // everyone at once: before, others kept seeing the letter until this player reconnected.
+  const sentAvatar = useRef<string | null>(safeStorage.getItem('avatar_url'));
   useEffect(() => {
     const read = () => {
       const id = safeStorage.getItem('user_id');
       setUserId((prev) => (prev === id ? prev : id));
+      const av = safeStorage.getItem('avatar_url');
+      if (av !== sentAvatar.current) {
+        sentAvatar.current = av;
+        void presenceChannel.current?.track(trackPayload()).catch(() => {});
+      }
     };
     window.addEventListener('storage', read);
     const interval = setInterval(read, 2000);

@@ -89,6 +89,33 @@ export function layoutControls(w: number, h: number, touchUi: boolean, ins: { l:
   }
 }
 
+/** Game buttons act the moment a finger touches them. A phone sends no 'click' while another
+ * finger is still down (on the wheel or a pedal), so the indicator / gear / belt did nothing until
+ * every finger was lifted. Each finger now works on its own; the keyboard still uses click. */
+function press(act: () => void) {
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      act();
+    },
+    onClick: (e: React.MouseEvent) => { if (e.detail === 0) act(); },
+    style: { touchAction: 'none' as const },
+  };
+}
+/** Same, on lifting the finger off the button (exit / menu / camera: no accidental exit). */
+function release(act: () => void) {
+  return {
+    onPointerUp: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) act();
+    },
+    onClick: (e: React.MouseEvent) => { if (e.detail === 0) act(); },
+    style: { touchAction: 'none' as const },
+  };
+}
+
 export default function GameView({
   setup,
   onExit,
@@ -947,7 +974,7 @@ export default function GameView({
           {/* Top bar */}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between pt-[max(0.6rem,var(--safe-top))]" style={{ paddingLeft: 'max(0.75rem, var(--safe-left))', paddingRight: 'max(0.75rem, var(--safe-right))' }}>
             <div className="pointer-events-auto flex items-start gap-2" style={{ transform: `scale(${ui})`, transformOrigin: 'top left' }}>
-              <button onClick={onExit} className={`${roundBtn} ${panel}`} aria-label={t('Орқага', 'Назад')}>
+              <button {...release(onExit)} className={`${roundBtn} ${panel}`} aria-label={t('Орқага', 'Назад')}>
                 <ArrowLeft className="h-5 w-5" />
               </button>
               <canvas ref={miniRef} width={92} height={106} className="h-[80px] w-[70px] rounded-2xl border-2 border-white shadow-[0_2px_12px_rgba(15,23,42,0.22)]" />
@@ -978,10 +1005,10 @@ export default function GameView({
                   {t('Жарима', 'Штраф')} <span ref={penRef} className="tabular-nums">0</span>
                 </div>
               )}
-              <button onClick={() => setCam((c) => (c === 'chase' ? 'top' : 'chase'))} className={`${roundBtn} ${panel}`} aria-label={t('Камера', 'Камера')}>
+              <button {...release(() => setCam((c) => (c === 'chase' ? 'top' : 'chase')))} className={`${roundBtn} ${panel}`} aria-label={t('Камера', 'Камера')}>
                 <Camera className="h-5 w-5" />
               </button>
-              <button onClick={() => setMenu(true)} className={`${roundBtn} ${panel}`} aria-label={t('Меню', 'Меню')}>
+              <button {...release(() => setMenu(true))} className={`${roundBtn} ${panel}`} aria-label={t('Меню', 'Меню')}>
                 <Menu className="h-5 w-5" />
               </button>
             </div>
@@ -1073,7 +1100,7 @@ export default function GameView({
                 { key: 'engine', on: engineOn, icon: <KeyRound className="h-5 w-5" />, act: () => setEngineOn((v) => !v), label: t('Двигатель', 'Двигатель'), kind: 'blue' as const },
                 { key: 'hand', on: handbrake, icon: <CircleParking className="h-5 w-5" />, act: () => setHandbrake((v) => !v), label: t('Қўл тормози', 'Ручник'), kind: 'red' as const },
               ]).map((b) => (
-                <button key={b.key} onClick={() => { soundRef.current?.unlock(); b.act(); }} aria-label={b.label} className={`${touchUi ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
+                <button key={b.key} {...press(() => { soundRef.current?.unlock(); b.act(); })} aria-label={b.label} className={`${touchUi ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
                   {b.icon}
                 </button>
               ))}
@@ -1086,7 +1113,7 @@ export default function GameView({
                 { key: 'hazard', on: hazard, icon: <TriangleAlert className="h-5 w-5" />, act: () => { setHazard((v) => !v); setSignalState(0); }, label: t('Авария', 'Аварийка'), kind: 'red' as const },
                 { key: 'right', on: signal === 1 && !hazard, icon: <ArrowBigRight className="h-5 w-5" />, act: () => { setHazard(false); setSignalState((v) => (v === 1 ? 0 : 1)); }, label: t('Ўнг', 'Вправо'), kind: 'amber' as const },
               ]).map((b) => (
-                <button key={b.key} onClick={() => { soundRef.current?.unlock(); b.act(); }} aria-label={b.label} className={`${touchUi ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
+                <button key={b.key} {...press(() => { soundRef.current?.unlock(); b.act(); })} aria-label={b.label} className={`${touchUi ? phoneBtn : roundBtn} ${onOff(b.on, b.kind)}`} style={onStyle(b.on, b.kind)}>
                   {b.icon}
                 </button>
               ))}
@@ -1098,7 +1125,7 @@ export default function GameView({
             {(['R', 'N', '1', '2'] as Gear[]).map((g) => (
               <button
                 key={g}
-                onClick={() => setGear(g)}
+                {...press(() => setGear(g))}
                 className={`h-9 w-10 rounded-xl text-sm font-semibold transition-colors ${gear === g ? 'text-white' : 'text-slate-600 active:bg-slate-100'}`}
                 style={gear === g ? { background: g === 'R' ? '#ef4444' : BLUE } : undefined}
               >
@@ -1136,61 +1163,74 @@ export default function GameView({
         </div>
       )}
 
-      {/* Pause menu */}
+      {/* Pause menu: everything visible on any screen. Phones held sideways get two columns,
+          kept inside the notch / Telegram insets; "Continue" and "Exit" are always on screen at the bottom. */}
       {menu && (
-        <div className="absolute inset-0 grid place-items-center bg-slate-900/40 p-4">
-          <div className="max-h-[92vh] w-[min(92vw,28rem)] overflow-y-auto rounded-[24px] bg-white p-5 text-slate-900 shadow-2xl">
-            <h2 className="mb-4 text-lg font-semibold">{baseProfile.name} · {t('тоифа', 'категория')} {setup.category}</h2>
-            {colorHex !== null && (
-              <>
-                <p className="mb-2 text-sm text-slate-500">{t('Машина ранги', 'Цвет машины')}</p>
-                <div className="mb-5 flex flex-wrap gap-3">
-                  {COLORS.map((c) => (
+        <div
+          className="absolute inset-0 z-30 flex items-center justify-center bg-slate-900/45"
+          style={{ padding: 'max(0.75rem, var(--safe-top)) max(0.75rem, var(--safe-right)) max(0.75rem, var(--safe-bottom)) max(0.75rem, var(--safe-left))' }}
+          onPointerDown={(e) => { if (e.target === e.currentTarget) setMenu(false); }}
+        >
+          <div className="flex max-h-full w-[min(100%,28rem)] flex-col overflow-hidden rounded-[24px] bg-white text-slate-900 shadow-2xl short:w-[min(100%,44rem)]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-5 short:px-5 short:pb-2 short:pt-4">
+              <h2 className="mb-3 text-lg font-semibold short:mb-2 short:text-base">{baseProfile.name} · {t('тоифа', 'категория')} {setup.category}</h2>
+              <div className="short:grid short:grid-cols-2 short:gap-5">
+                <div>
+                  {colorHex !== null && (
+                    <>
+                      <p className="mb-2 text-sm text-slate-500">{t('Машина ранги', 'Цвет машины')}</p>
+                      <div className="mb-4 flex flex-wrap gap-2.5 short:mb-3">
+                        {COLORS.map((c) => (
+                          <button
+                            key={c.name}
+                            onClick={() => setColorHex(c.hex)}
+                            className="h-10 w-10 rounded-full border border-slate-200 short:h-9 short:w-9"
+                            style={{ background: `#${c.hex.toString(16).padStart(6, '0')}`, boxShadow: colorHex === c.hex ? `0 0 0 3px #fff, 0 0 0 5px ${BLUE}` : undefined }}
+                            aria-label={t(c.uz, c.ru)}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <div className="mb-3 grid grid-cols-2 gap-2">
+                    <button onClick={() => setMuted((m) => !m)} className="flex items-center justify-center gap-2 rounded-2xl bg-slate-100 py-3 text-sm font-semibold short:py-2.5">
+                      {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                      {muted ? t('Овоз ўчиқ', 'Звук выкл') : t('Овоз ёқиқ', 'Звук вкл')}
+                    </button>
                     <button
-                      key={c.name}
-                      onClick={() => setColorHex(c.hex)}
-                      className="h-10 w-10 rounded-full border border-slate-200"
-                      style={{ background: `#${c.hex.toString(16).padStart(6, '0')}`, boxShadow: colorHex === c.hex ? `0 0 0 3px #fff, 0 0 0 5px ${BLUE}` : undefined }}
-                      aria-label={t(c.uz, c.ru)}
-                    />
-                  ))}
+                      onClick={() => {
+                        resetRef.current();
+                        setMenu(false);
+                      }}
+                      className="flex items-center justify-center gap-2 rounded-2xl bg-slate-100 py-3 text-sm font-semibold short:py-2.5"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      {t('Қайта бошлаш', 'Заново')}
+                    </button>
+                  </div>
                 </div>
-              </>
-            )}
-            <div className="mb-3 grid grid-cols-2 gap-2">
-              <button onClick={() => setMuted((m) => !m)} className="flex items-center justify-center gap-2 rounded-2xl bg-slate-100 py-3 text-sm font-semibold">
-                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                {muted ? t('Овоз ўчиқ', 'Звук выкл') : t('Овоз ёқиқ', 'Звук вкл')}
-              </button>
-              <button
-                onClick={() => {
-                  resetRef.current();
-                  setMenu(false);
-                }}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-slate-100 py-3 text-sm font-semibold"
-              >
-                <RotateCcw className="h-4 w-4" />
-                {t('Қайта бошлаш', 'Заново')}
-              </button>
+                <div>
+                  <p className="mb-2 text-sm text-slate-500">{t('Бошқарув', 'Управление')}</p>
+                  <div className="mb-3">
+                    <HandPicker value={hand} onChange={setHand} compact />
+                  </div>
+                  <button onClick={onSetup} className="mb-3 w-full rounded-2xl bg-slate-100 py-3 text-sm font-semibold short:py-2.5">
+                    {t('Машина ва режимни алмаштириш', 'Сменить машину и режим')}
+                  </button>
+                  {!touch && (
+                    <p className="mb-3 text-xs leading-relaxed text-slate-500">
+                      {t('Клавиатура', 'Клавиатура')}: ↑↓←→ · 1 2 N R · B {t('камар', 'ремень')} · E {t('двигатель', 'двигатель')} · H {t('қўл тормози', 'ручник')} · Q / F {t('бурилиш', 'поворотники')} · Z {t('авария', 'аварийка')} · C {t('камера', 'камера')}
+                    </p>
+                  )}
+                  <p className="text-[10px] leading-snug text-slate-400">3D: {baseProfile.credit}. Trees, textures — Poly Haven (CC0).</p>
+                </div>
+              </div>
             </div>
-            <p className="mb-2 text-sm text-slate-500">{t('Бошқарув', 'Управление')}</p>
-            <div className="mb-4">
-              <HandPicker value={hand} onChange={setHand} compact />
-            </div>
-            <button onClick={onSetup} className="mb-4 w-full rounded-2xl bg-slate-100 py-3 text-sm font-semibold">
-              {t('Машина ва режимни алмаштириш', 'Сменить машину и режим')}
-            </button>
-            {!touch && (
-              <p className="mb-3 text-xs leading-relaxed text-slate-500">
-                {t('Клавиатура', 'Клавиатура')}: ↑↓←→ · 1 2 N R · B {t('камар', 'ремень')} · E {t('двигатель', 'двигатель')} · H {t('қўл тормози', 'ручник')} · Q / F {t('бурилиш', 'поворотники')} · Z {t('авария', 'аварийка')} · C {t('камера', 'камера')}
-              </p>
-            )}
-            <p className="mb-4 text-[10px] leading-snug text-slate-400">3D: {baseProfile.credit}. Trees, textures — Poly Haven (CC0).</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => setMenu(false)} className="rounded-2xl py-3 font-semibold text-white" style={{ background: BLUE }}>
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 px-5 py-3.5 short:py-2.5">
+              <button onClick={() => setMenu(false)} className="rounded-2xl py-3 font-semibold text-white short:py-2.5" style={{ background: BLUE }}>
                 {t('Давом этиш', 'Продолжить')}
               </button>
-              <button onClick={onExit} className="rounded-2xl bg-slate-100 py-3 font-semibold">
+              <button onClick={onExit} className="rounded-2xl bg-slate-100 py-3 font-semibold short:py-2.5">
                 {t('Чиқиш', 'Выйти')}
               </button>
             </div>

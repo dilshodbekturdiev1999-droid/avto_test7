@@ -12,7 +12,10 @@ const ExamCentersPage = () => {
   const t = useT();
   const [lang] = useTestLang();
   const { toast } = useToast();
-  const [open, setOpen] = useState<ExamCenter | null>(null);
+  // The dialog keeps the last centre while it fades out (emptying it at once made it collapse and jump).
+  const [isOpen, setIsOpen] = useState(false);
+  const [open, setShown] = useState<ExamCenter | null>(null);
+  const setOpen = (c: ExamCenter) => { setShown(c); setIsOpen(true); };
   const name = (c: ExamCenter) => (lang === 'ru' ? c.nameRu : c.name);
 
   const copy = async (text: string) => {
@@ -51,8 +54,8 @@ const ExamCentersPage = () => {
         ))}
       </div>
 
-      <Dialog open={!!open} onOpenChange={(v) => !v && setOpen(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto" onCloseAutoFocus={(e) => e.preventDefault()} onOpenAutoFocus={(e) => e.preventDefault()}>
           {open && (
             <>
               <DialogHeader>

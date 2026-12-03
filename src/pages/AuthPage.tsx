@@ -1,6 +1,14 @@
 import logoOnDark from '@/assets/logo-prava-dark.png';
 
 // Optional artwork: put auth-art.webp / .png / .jpg into src/assets and it appears on the sign-in screen.
+/** Only the 9 digits of an Uzbek number: the number keypad opens (inputMode numeric) and a
+ * pasted "+998 88 512-80-80" becomes "885128080". */
+function phoneDigits(v: string): string {
+  let d = v.replace(/\D/g, '');
+  if (d.length > 9 && d.startsWith('998')) d = d.slice(3);
+  return d.slice(0, 9);
+}
+
 const AUTH_ART: string | null =
   Object.values(import.meta.glob('@/assets/auth-art.{webp,png,jpg,jpeg}', { eager: true, import: 'default' }) as Record<string, string>)[0] ?? null;
 const AUTH_GRADIENT = 'linear-gradient(155deg, #1d4ed8 0%, #255dff 45%, #0b1f66 100%)';
@@ -890,10 +898,11 @@ const AuthPage = () => {
                 <label className="text-sm font-medium text-foreground">Телефон рақамингиз</label>
                 <Input
                   type="tel"
-                  inputMode="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   placeholder="885128080"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(phoneDigits(e.target.value))}
                   className="text-lg h-12"
                   disabled={isLoading}
                   autoComplete="off"
@@ -970,10 +979,11 @@ const AuthPage = () => {
                 <label className="text-sm font-medium text-foreground">Телефон рақамингиз</label>
                 <Input
                   type="tel"
-                  inputMode="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   placeholder="885128080"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(phoneDigits(e.target.value))}
                   className="text-lg h-12"
                   disabled={isLoading}
                   autoComplete="off"

@@ -128,9 +128,15 @@ export function useDuel(duelId: string | undefined) {
 }
 
 export function useLeaderboard() {
+  const queryClient = useQueryClient();
+  // a finished duel (mine or anyone's I am told about) shows in the table at once
+  useUserEvent('duel_updated', () => queryClient.invalidateQueries({ queryKey: ['duel-leaderboard'] }));
   return useQuery({
     queryKey: ['duel-leaderboard'],
     queryFn: () => callDuels<LeaderboardRow[]>('leaderboard'),
+    // the app keeps data 1 hour by default: a real match did not show up in the table
+    staleTime: 20_000,
+    refetchOnMount: 'always',
   });
 }
 
@@ -180,6 +186,7 @@ export function useSubmitDuelResult() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['duel', variables.duelId] });
       queryClient.invalidateQueries({ queryKey: ['duel-list'] });
+      queryClient.invalidateQueries({ queryKey: ['duel-leaderboard'] });
     },
   });
 }

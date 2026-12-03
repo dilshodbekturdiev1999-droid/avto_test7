@@ -16,14 +16,6 @@ import { useT } from '@/hooks/useT';
 import { getTestLang } from '@/lib/testLang';
 import '@/features/tournament/tournament.css';
 
-// League by points (a point = a correct answer in a duel): gives every row a goal to chase.
-const LEAGUES = [
-  { min: 250, uz: 'Платина', ru: 'Платина', cls: 'bg-[hsl(190_80%_50%/0.16)] text-[hsl(190_85%_38%)]' },
-  { min: 100, uz: 'Олтин', ru: 'Золото', cls: 'bg-[hsl(45_92%_55%/0.2)] text-[hsl(40_90%_38%)]' },
-  { min: 30, uz: 'Кумуш', ru: 'Серебро', cls: 'bg-[hsl(220_9%_60%/0.2)] text-[hsl(220_9%_38%)]' },
-  { min: 0, uz: 'Бронза', ru: 'Бронза', cls: 'bg-[hsl(25_75%_55%/0.18)] text-[hsl(25_70%_38%)]' },
-];
-const leagueOf = (points: number) => LEAGUES.find((l) => points >= l.min) ?? LEAGUES[LEAGUES.length - 1];
 
 type Row = { user_id: string; login: string; avatar_url: string | null; battles: number; correct_answers: number };
 
@@ -217,7 +209,7 @@ const LeaderboardPage = () => {
                 : t('Биринчи мусобақани ўйнанг — ўрнингиз пайдо бўлади', 'Сыграйте первую дуэль — и ваше место появится')}
             </p>
           </div>
-          {me && <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold', leagueOf(me.correct_answers).cls)}>{t(leagueOf(me.correct_answers).uz, leagueOf(me.correct_answers).ru)}</span>}
+          {me && <span className="shrink-0 font-display text-2xl font-black tabular-nums text-primary">#{myIndex + 1}</span>}
         </div>
         )}
 
@@ -275,7 +267,6 @@ const LeaderboardPage = () => {
                 {rest.map((row, i) => {
                   const rank = i + 4;
                   const isMe = row.user_id === myUserId;
-                  const lg = leagueOf(row.correct_answers);
                   return (
                     <div key={row.user_id} className={cn('flex items-center gap-3 px-4 py-3', isMe && 'bg-[var(--sa-blue-soft)]')}>
                       <span className="w-7 shrink-0 text-center text-sm font-black tabular-nums text-muted-foreground">{rank}</span>
@@ -289,7 +280,6 @@ const LeaderboardPage = () => {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[15px] font-semibold text-foreground">{row.login}</p>
                         <p className="text-xs text-muted-foreground">
-                          <span className={cn('mr-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold', lg.cls)}>{t(lg.uz, lg.ru)}</span>
                           {row.battles} {t('та мусобақа', 'дуэлей')}
                         </p>
                       </div>

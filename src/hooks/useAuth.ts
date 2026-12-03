@@ -134,7 +134,7 @@ export function useAuth() {
     if (!sessionToken) return;
 
     const { data, error } = await invokeFunction<{
-      user: { fullAccess?: boolean; tariff?: string | null; accessExpiresAt?: string | null; trialExpiresAt?: string | null };
+      user: { fullAccess?: boolean; tariff?: string | null; accessExpiresAt?: string | null; trialExpiresAt?: string | null; avatar_url?: string | null };
     }>('session-check', {
       session_token: sessionToken,
       device_id: getDeviceId(),
@@ -156,6 +156,11 @@ export function useAuth() {
     if (data?.user && typeof data.user.fullAccess === 'boolean') {
       safeStorage.setItem('full_access', data.user.fullAccess ? '1' : '0');
       setAccessInfo(data.user.tariff, data.user.accessExpiresAt, data.user.trialExpiresAt);
+      // the photo may have been changed on another device: keep it current (presence re-sends it)
+      if (data.user.avatar_url !== undefined) {
+        if (data.user.avatar_url) safeStorage.setItem('avatar_url', data.user.avatar_url);
+        else safeStorage.removeItem('avatar_url');
+      }
     }
 
     if (data?.user && !hydratedRef.current) {
