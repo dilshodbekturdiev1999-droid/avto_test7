@@ -48,10 +48,10 @@ export interface GameScene {
   /** feet of the level-crossing masts, for the solid posts in physics */
   barrierPoles: { x: number; z: number }[];
   fieldImage: CanvasImageSource | null;
-  followSun(x: number, z: number): void;
+  followSun(x: number, z: number, y?: number): void;
   /** Render the main view and, when rects are given, both side mirrors. */
   renderFrame(mirrors: { left: MirrorRect; right: MirrorRect } | null, mirrorTick: boolean): void;
-  setBlob(x: number, z: number, yaw: number, y?: number): void;
+  setBlob(x: number, z: number, yaw: number, y?: number, q?: THREE.Quaternion): void;
   resize(w: number, h: number): void;
   dispose(): void;
 }
@@ -321,6 +321,12 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   sun.shadow.normalBias = 0.03;
   sun.shadow.radius = 3;
   scene.add(sun, sun.target);
+  const sunFwd = sunDir.clone().normalize();
+  const sunRight = new THREE.Vector3(0, 1, 0).cross(sunFwd).normalize();
+  const sunUp = sunFwd.clone().cross(sunRight).normalize();
+  const sunTexel = (sc.right - sc.left) / sm;
+  const sunP = new THREE.Vector3();
+  const blobFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 
   // Autodrome.
   const staticRoot = assets.autodrome.scene;
@@ -348,6 +354,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   const grassRepeat = new THREE.Vector2(meta.width / 2.0, meta.depth / 2.0);
   let asphaltMat: THREE.Material | null = null;
   let grassMat: THREE.Material | null = null;
+  const deckCatchers: THREE.Mesh[] = [];
   let deckMat: THREE.Material | null = null;
   staticRoot.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -381,6 +388,9 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
       deckMat ??= deckMaterial(asphaltGrain, 0.4);
       mesh.material = deckMat;
       mesh.castShadow = false;
+      // The deck's material is unlit (baked look), so it can't show a shadow itself: a shadow
+      // catcher on the same surface carries the car's live shadow over the bridge.
+      if (quality !== 'low') deckCatchers.push(mesh);
     }
     if (mat.name === 'Curb' && !kerbs.includes(mat)) {
       // Painted kerbs stay bright and readable even in shade.
@@ -454,6 +464,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   const barrierPoles: { x: number; z: number }[] = [];
   rebuildBarriers(staticRoot, scene, (x, z) => barrierPoles.push({ x, z }));
 
+  let groundCatcher: THREE.Mesh | null = null;
   // Realtime car shadow onto the baked asphalt.
   const W = meta.width;
   const D = meta.depth;
@@ -463,6 +474,15 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     catcher.position.set(W / 2, 0.006, D / 2);
     catcher.receiveShadow = true;
     scene.add(catcher);
+    groundCatcher = catcher;
+    const deckShadow = new THREE.ShadowMaterial({ opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    for (const d of deckCatchers) {
+      const c = new THREE.Mesh(d.geometry, deckShadow);
+      c.receiveShadow = true;
+      c.castShadow = false;
+      c.renderOrder = 1;
+      d.add(c);
+    }
   }
   // Soft contact shadow (ambient occlusion) under the car, always on.
   const blob = new THREE.Mesh(
@@ -587,7 +607,9 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
   carRoot.add(model);
   // Reflections in the side windows. Computers: a small cube map of what is around the car, ONE face per frame in
   // turn (an even load, no heavy frame every few frames). Phones and weak devices: the sky (scene.environment), free.
-  const cubeRT = quality === 'high' && !isTouchDevice() ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
+  // (strong phones get 'high' too: their cube refreshes a face every 3rd frame)
+  const cubeRT = quality === 'high' ? new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }) : null;
+  const cubeEvery = isTouchDevice() ? 3 : 2;
   const cubeCam = cubeRT ? new THREE.CubeCamera(0.15, 150, cubeRT) : null;
   if (cubeRT) for (const g of glassMats) g.envMap = cubeRT.texture;
   let cubeFace = -1; // -1: not filled yet
@@ -754,7 +776,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     renderFrame(mirrors, mirrorTick) {
       glassRight.value.set(1, 0, 0).applyQuaternion(carRoot.quaternion);
       // one cube face every other frame: the reflection refreshes 5 times a second at 60 fps, at an even small cost
-      if (cubeCam && cubeRT && (cubeFace < 0 || (cubeTick++ & 1) === 0)) {
+      if (cubeCam && cubeRT && (cubeFace < 0 || cubeTick++ % cubeEvery === 0)) {
         carRoot.visible = false;
         cubeCam.position.set(carRoot.position.x, carRoot.position.y + 1.1, carRoot.position.z);
         const auto0 = renderer.shadowMap.autoUpdate;
@@ -791,13 +813,23 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     },
     staticRoot,
     fieldImage,
-    followSun(x, z) {
-      sun.target.position.set(x, 0, z);
-      sun.position.set(x + sunDir.x * 60, sunDir.y * 60, z + sunDir.z * 60);
+    followSun(x, z, y = 0) {
+      // Move the shadow box in whole shadow-map texels: otherwise the shadow edges shimmer
+      // ("crawl") every frame while driving.
+      sunP.set(x, 0, z);
+      const a = Math.round(sunP.dot(sunRight) / sunTexel) * sunTexel;
+      const b = Math.round(sunP.dot(sunUp) / sunTexel) * sunTexel;
+      const c = sunP.dot(sunFwd);
+      sunP.copy(sunRight).multiplyScalar(a).addScaledVector(sunUp, b).addScaledVector(sunFwd, c);
+      sun.target.position.copy(sunP);
+      sun.position.copy(sunP).addScaledVector(sunFwd, 60);
+      // up on the bridge the car's shadow belongs on the deck, not on the asphalt far below
+      if (groundCatcher) groundCatcher.visible = y < 0.25;
     },
-    setBlob(x, z, yaw, y = 0) {
+    setBlob(x, z, yaw, y = 0, q?: THREE.Quaternion) {
       blob.position.set(x, y + 0.012, z);
-      blob.rotation.z = yaw;
+      if (q) blob.quaternion.copy(q).multiply(blobFlat); // lies on the ramp, not buried in it
+      else blob.rotation.set(-Math.PI / 2, 0, yaw);
     },
     resize(w, h) {
       renderer.setSize(w, h, false);

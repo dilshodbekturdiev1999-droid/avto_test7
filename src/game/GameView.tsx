@@ -307,7 +307,7 @@ export default function GameView({
 
         // Sharp picture at the screen's density; lowered only if the frame rate really
         // drops (measured over 3 s), raised back at most once, so it never pumps.
-        const maxRatio = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : quality === 'medium' ? 2 : 1.25);
+        const maxRatio = Math.min(window.devicePixelRatio || 1, quality === 'high' ? (touchUi ? 2.5 : 2) : quality === 'medium' ? 2 : 1.25);
         const minRatio = Math.min(quality === 'low' ? 1 : 1.25, maxRatio);
         let ratio = Math.min(maxRatio, quality === 'low' ? 1 : quality === 'medium' ? 1.75 : 2);
         gs.renderer.setPixelRatio(ratio);
@@ -319,6 +319,9 @@ export default function GameView({
         let perfSent = false;
         let fpsSum = 0;
         let fpsN = 0;
+        let hitches = 0;
+        let worstMs = 0;
+        let shownColor: number | null = null;
         // physics pose before / after the last step, drawn interpolated
         const prevP = new THREE.Vector3();
         const curP = new THREE.Vector3();
@@ -344,23 +347,37 @@ export default function GameView({
         let lookYaw = 0;
         let lookPitch = 0;
         const el = gs.renderer.domElement;
+        // One finger turns the camera (a second touch on the picture is ignored); the finger is
+        // captured so it keeps turning even over the buttons, and a cancelled touch lets go.
+        // Touch: turning follows the screen size (a swipe across the screen = about 220°),
+        // the mouse keeps the computer's feel.
+        let lookFree = 0; // seconds since the finger let go: the view eases back only after a pause
         const onDown = (e: PointerEvent) => {
-          look = { id: e.pointerId, x: e.clientX, y: e.clientY };
           sound.unlock();
+          if (look) return;
+          look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          try { el.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
         };
         const onMove = (e: PointerEvent) => {
           if (!look || e.pointerId !== look.id) return;
-          lookYaw -= (e.clientX - look.x) * 0.006;
-          lookPitch = Math.max(-0.35, Math.min(0.6, lookPitch + (e.clientY - look.y) * 0.004));
+          const dx = e.clientX - look.x;
+          const dy = e.clientY - look.y;
+          const tch = e.pointerType !== 'mouse';
+          lookYaw -= tch ? (dx / Math.max(320, window.innerWidth)) * 3.8 : dx * 0.006;
+          lookPitch = Math.max(-0.35, Math.min(0.6, lookPitch + (tch ? (dy / Math.max(240, window.innerHeight)) * 1.4 : dy * 0.004)));
           look.x = e.clientX;
           look.y = e.clientY;
         };
         const onUp = (e: PointerEvent) => {
-          if (look && e.pointerId === look.id) look = null;
+          if (look && e.pointerId === look.id) {
+            look = null;
+            lookFree = 0;
+          }
         };
         el.addEventListener('pointerdown', onDown);
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
 
         let penalty = 0;
         let elapsed = 0;
@@ -418,6 +435,8 @@ export default function GameView({
         const fwd = new THREE.Vector3();
         const wheelPos = new THREE.Vector3();
         let camInit = false;
+        let camYaw = 0;
+        let camH = 0;
         let acc = 0;
         let hudTimer = 0;
         let statusClock = 0;
@@ -433,8 +452,14 @@ export default function GameView({
 
         const frame = (now: number) => {
           raf = requestAnimationFrame(frame);
-          const dt = Math.min((now - last) / 1000, 0.05);
+          const rawMs = now - last;
+          const dt = Math.min(rawMs / 1000, 0.05);
           last = now;
+          // stutters a player would feel (a frame over 50 ms) and the worst one, for the report
+          if (runClock > 3) {
+            if (rawMs > 50) hitches++;
+            if (rawMs > worstMs) worstMs = rawMs;
+          }
           frames++;
           frameClock += dt;
           runClock += dt;
@@ -456,7 +481,7 @@ export default function GameView({
               perfSent = true;
               const avg = Math.round(fpsSum / fpsN);
               void import('@/lib/clientLog').then((m) => m.logClientError('game-perf', quality,
-                `fps=${avg} ratio=${ratio} dpr=${window.devicePixelRatio} win=${window.innerWidth}x${window.innerHeight} car=${profile.id} gpu=${gpuLabel()}`));
+                `fps=${avg} hitch=${hitches} worst=${Math.round(worstMs)}ms ratio=${ratio} dpr=${window.devicePixelRatio} win=${window.innerWidth}x${window.innerHeight} car=${profile.id} gpu=${gpuLabel()}`));
             }
             if (next !== ratio) {
               ratio = next;
@@ -601,7 +626,10 @@ export default function GameView({
           gs.car.root.position.lerpVectors(prevP, curP, alpha);
           gs.car.root.quaternion.slerpQuaternions(prevQ, curQ, alpha);
           const tr = gs.car.root.position;
-          if (colorRef.current !== null) gs.car.setColor(colorRef.current);
+          if (colorRef.current !== null && colorRef.current !== shownColor) {
+            shownColor = colorRef.current;
+            gs.car.setColor(shownColor);
+          }
           const steer = phys.steerAngle();
           gs.car.wheels.forEach((w, i) => {
             phys.wheelLocal(i, wheelPos);
@@ -612,8 +640,8 @@ export default function GameView({
           });
           fwd.set(0, 0, -1).applyQuaternion(gs.car.root.quaternion);
           const yaw = Math.atan2(-fwd.x, -fwd.z);
-          gs.setBlob(tr.x, tr.z, yaw, Math.max(0, tr.y - 0.05));
-          gs.followSun(tr.x, tr.z);
+          gs.setBlob(tr.x, tr.z, yaw, Math.max(0, tr.y - 0.05), tr.y > 0.15 ? gs.car.root.quaternion : undefined);
+          gs.followSun(tr.x, tr.z, tr.y);
 
           // Camera.
           const mode = camRef.current;
@@ -632,15 +660,24 @@ export default function GameView({
           // Phone (touch): the car is closer and bigger, and sits in the upper-middle of the picture so the
           // pedals, wheel and button row never cover it. Computers keep the original camera.
           const ph = touch && mode !== 'top';
-          const dist = (mode === 'top' ? 16 + profile.chaseDist - 6.4 : (ph ? profile.chaseDist * 0.82 : profile.chaseDist) + Math.min(Math.abs(kmh) * (ph ? 0.02 : 0.03), ph ? 1.0 : 1.5)) * (tall && mode !== 'top' ? 1.1 : 1);
+          // Only a small, capped pull-back with speed (it used to grow and the car ran away from the camera).
+          const dist = (mode === 'top' ? 16 + profile.chaseDist - 6.4 : (ph ? profile.chaseDist * 0.82 : profile.chaseDist) + Math.min(Math.abs(kmh) * (ph ? 0.006 : 0.01), ph ? 0.35 : 0.6)) * (tall && mode !== 'top' ? 1.1 : 1);
           const height = (mode === 'top' ? 15 : (ph ? profile.chaseHeight * 0.86 : profile.chaseHeight) + lookPitch * 5) + (tall && mode !== 'top' ? 0.8 : 0);
-          tmpV.set(tr.x + Math.sin(heading) * dist, height + Math.max(0, tr.y), tr.z + Math.cos(heading) * dist);
+          // The camera rides on the car: its position is rebuilt from the car every frame, only the
+          // angle behind the car and the height are smoothed. The old world-space lag trailed by
+          // speed/5 m (3 m at 60 km/h), so at speed the car pulled away from the camera.
+          const camHTarget = height + Math.max(0, tr.y);
           if (!camInit) {
-            camPos.copy(tmpV);
+            camYaw = heading;
+            camH = camHTarget;
             camInit = true;
           } else {
-            camPos.lerp(tmpV, 1 - Math.exp(-dt * (mode === 'top' ? 3 : 5)));
+            let dy = heading - camYaw;
+            dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+            camYaw += dy * (1 - Math.exp(-dt * (look ? 14 : mode === 'top' ? 3 : 6)));
+            camH += (camHTarget - camH) * (1 - Math.exp(-dt * 6));
           }
+          camPos.set(tr.x + Math.sin(camYaw) * dist, camH, tr.z + Math.cos(camYaw) * dist);
           gs.camera.position.copy(camPos);
           camLook.set(tr.x - Math.sin(yaw) * (ph ? 3.0 : 2.5), tr.y + (ph ? -0.9 : 0.9), tr.z - Math.cos(yaw) * (ph ? 3.0 : 2.5));
           gs.camera.lookAt(camLook);
@@ -656,8 +693,11 @@ export default function GameView({
             }
           }
           if (!look) {
-            lookYaw *= Math.exp(-dt * 1.8);
-            lookPitch *= Math.exp(-dt * 1.8);
+            lookFree += dt;
+            if (lookFree > 0.8) {
+              lookYaw *= Math.exp(-dt * 1.8);
+              lookPitch *= Math.exp(-dt * 1.8);
+            }
           }
           gs.camera.updateProjectionMatrix();
 
@@ -789,6 +829,7 @@ export default function GameView({
           el.removeEventListener('pointerdown', onDown);
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
           skids.dispose();
           sound.dispose();
           phys.dispose();
