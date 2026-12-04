@@ -32,6 +32,9 @@ Deno.serve(async (req) => {
 
     const plan = TARIFFS[tariff]
     if (!plan) return json({ error: 'invalid_tariff' }, 400)
+    // Paid access follows a Telegram-confirmed number; a Telegram account that never shared
+    // one is asked for it first (the app sends it with Telegram's "share my number").
+    if (!session.user.phone) return json({ error: 'phone_required' }, 409)
 
     const invoice_id = `pon-${crypto.randomUUID()}`
     const amountTiyin = sumToTiyin(plan.amountSum)

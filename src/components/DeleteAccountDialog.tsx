@@ -53,6 +53,8 @@ export function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onO
     clearSession();
     toast({ title: t('Ҳисоб ўчирилди', 'Аккаунт удалён') });
     navigate('/auth', { replace: true });
+    // reload so nothing of the old account stays even in memory
+    window.setTimeout(() => window.location.reload(), 600);
   };
 
   return (

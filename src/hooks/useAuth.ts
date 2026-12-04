@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import { invokeFunction } from '@/integrations/supabase/functionsClient';
 import { getDeviceId } from '@/lib/deviceId';
-import { hydrateProgressFromServer } from '@/lib/progress';
+import { hydrateProgressFromServer, resetProgress } from '@/lib/progress';
 import { clearStudyState } from '@/features/study/studyState';
 import { clearExamDate } from '@/features/celebrate/examDateSync';
 import { clearStudyQueue, hydrateStudyFromServer } from '@/features/study/studySync';
@@ -103,6 +103,12 @@ export function clearSession(): void {
   clearStudyState();
   clearStudyQueue();
   clearExamDate();
+  // Lesson progress of this account must not flow into the next account opened in this
+  // browser (it used to be uploaded into a re-registered account).
+  resetProgress();
+  for (const k of ['pdd_allq_session', 'celebrated_all_lessons', 'exam_day_shown', 'user_stats_cache', 'checkout_first_name', 'checkout_last_name']) {
+    safeStorage.removeItem(k);
+  }
   safeStorage.removeItem('session_token');
   safeStorage.removeItem('login');
   safeStorage.removeItem('user_id');

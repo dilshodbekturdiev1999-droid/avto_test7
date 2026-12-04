@@ -225,6 +225,24 @@ Deno.serve(async (req) => {
         return json({ data: { migrated: entries.length } })
       }
 
+      // "Start over" (profile): every learning result goes, the account, tariff, friends and
+      // tournament stay.
+      case 'reset': {
+        if (session.user.isShared) return json({ error: 'not_allowed' }, 403)
+        await Promise.all([
+          db.from('topic_progress').delete().eq('user_id', userId),
+          db.from('test_sessions').delete().eq('user_id', userId),
+          db.from('user_mistakes').delete().eq('user_id', userId),
+          db.from('user_saved').delete().eq('user_id', userId),
+        ])
+        const { error: statsErr } = await db.from('user_stats').upsert(
+          { user_id: userId, tests_taken: 0, correct_answers: 0, wrong_answers: 0, last_lesson_id: null, last_topic_id: null, updated_at: new Date().toISOString() },
+          { onConflict: 'user_id' },
+        )
+        if (statsErr) throw statsErr
+        return json({ data: { ok: true } })
+      }
+
       default:
         return json({ error: 'invalid_action' }, 400)
     }

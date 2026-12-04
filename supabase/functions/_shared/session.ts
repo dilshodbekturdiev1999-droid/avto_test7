@@ -4,8 +4,14 @@ import { getAccessInfo } from './access.ts'
 
 export interface SessionUser {
   id: string
-  phone: string
+  phone: string | null
   login: string
+  // Telegram sign-in (20261204100000): the profile screen asks for a missing name/number,
+  // and deletion asks for a password only when the account has one.
+  full_name: string | null
+  contact_phone: string | null
+  has_password: boolean
+  telegram_linked: boolean
   avatar_url: string | null
   isShared: boolean
   // Full (paid) access = phone is in allowed_phones. Trial users (registered
@@ -36,11 +42,17 @@ export async function validateSession(
 
   const { data: user, error } = await db
     .from('app_users')
-    .select('id, phone, login, avatar_url, device_id, device_ids, is_shared, trial_expires_at')
+    .select('id, phone, login, avatar_url, device_id, device_ids, is_shared, trial_expires_at, full_name, contact_phone, password_hash, telegram_id')
     .eq('session_token', session_token)
     .maybeSingle()
 
   if (error || !user) return { error: 'invalid_session' }
+  const extra = {
+    full_name: user.full_name ?? null,
+    contact_phone: user.contact_phone ?? null,
+    has_password: !!user.password_hash && user.password_hash !== '!',
+    telegram_linked: user.telegram_id != null,
+  }
 
   // Shared "lab computer" accounts have no single-device slot and aren't
   // in allowed_phones at all -- they're gated by IP instead (see
@@ -56,7 +68,7 @@ export async function validateSession(
 
     return {
       user: {
-        id: user.id, phone: user.phone, login: user.login, avatar_url: user.avatar_url,
+        id: user.id, phone: user.phone, login: user.login, avatar_url: user.avatar_url, ...extra,
         isShared: true, fullAccess: true, tariff: null, accessExpiresAt: null, trialExpiresAt: null,
       },
     }
@@ -78,11 +90,11 @@ export async function validateSession(
   // Non-allowed users are NOT rejected anymore — they log in as trial users
   // (fullAccess=false). Content gating happens per-action in get-data so the
   // free trial (lesson 1 + Yakuniy) works while paid lessons stay protected.
-  const access = await getAccessInfo(db, user.phone)
+  const access = await getAccessInfo(db, user.phone ?? '')
 
   return {
     user: {
-      id: user.id, phone: user.phone, login: user.login, avatar_url: user.avatar_url, isShared: false,
+      id: user.id, phone: user.phone, login: user.login, avatar_url: user.avatar_url, ...extra, isShared: false,
       fullAccess: access.fullAccess, tariff: access.tariff, accessExpiresAt: access.expiresAt,
       trialExpiresAt: access.fullAccess ? null : user.trial_expires_at,
     },

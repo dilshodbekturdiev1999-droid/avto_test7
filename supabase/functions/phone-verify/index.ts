@@ -31,6 +31,7 @@ Deno.serve(async (req) => {
         .from('app_users')
         .select('phone, login')
         .ilike('phone', `%${last7}`)
+        .not('password_hash', 'is', null)
         .limit(1)
       const user = users?.[0]
       if (!user) return json({ error: 'phone_not_registered' }, 404)

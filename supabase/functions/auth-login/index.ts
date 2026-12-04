@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
       .ilike('login', login.trim())
       .maybeSingle()
 
-    if (error || !user || !(await verifyPassword(password, user.password_hash))) {
+    if (error || !user || !user.password_hash || !(await verifyPassword(password, user.password_hash))) {
       return json({ error: 'invalid_credentials' }, 401)
     }
 
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     // Full access = phone is in allowed_phones (paid) and not expired.
     // Everyone else can still log in as a trial user (lesson 1 + Yakuniy
     // test); paid lessons are locked.
-    const access = await getAccessInfo(db, user.phone)
+    const access = await getAccessInfo(db, user.phone ?? '')
 
     // An account may sign in from a few real devices (phone + laptop + a
     // shared computer at the training centre), so we keep a small allowlist

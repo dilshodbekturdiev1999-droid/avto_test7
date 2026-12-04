@@ -33,7 +33,7 @@ import { Loader2, CheckCircle2, Send, Eye, EyeOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { invokeFunction } from '@/integrations/supabase/functionsClient';
 import { getDeviceId } from '@/lib/deviceId';
-import { migrateLocalProgressToServer, hydrateProgressFromServer } from '@/lib/progress';
+import { hydrateProgressFromServer } from '@/lib/progress';
 import { setAccessInfo } from '@/hooks/useAuth';
 import { safeStorage } from '@/lib/safeStorage';
 import { logClientError } from '@/lib/clientLog';
@@ -534,7 +534,6 @@ const AuthPage = () => {
       // Progress sync is best-effort — the account exists and the session is
       // saved, so never block entry to the app on it.
       try {
-        await migrateLocalProgressToServer();
         await hydrateProgressFromServer();
       } catch (err) {
         console.error('progress sync failed (non-fatal):', err);
