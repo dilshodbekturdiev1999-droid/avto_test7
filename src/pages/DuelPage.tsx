@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CountdownStage } from '@/features/celebrate/stage/CountdownStage';
+import { ResultStage } from '@/features/celebrate/stage/ResultStage';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, DoorOpen, Loader2, Swords, Trophy } from 'lucide-react';
+import { ArrowLeft, DoorOpen, Loader2, Swords } from 'lucide-react';
 import { useDuel, useLeaveDuel, useRespondDuel, useSubmitDuelResult, sendDuelHeartbeat } from '@/hooks/useDuels';
 import { QuestionView } from '@/components/QuestionView';
 import { QuestionNumbers } from '@/components/QuestionNumbers';
@@ -301,51 +303,22 @@ const DuelPage = () => {
     const won = duel.winner_id === myUserId;
     const isDraw = duel.winner_id === null;
     const forfeit = duel.ended_reason === 'forfeit';
+    const myLogin = safeStorage.getItem('login') ?? '';
     return (
-      <Centered>
-        <div
-          className={cn(
-            'w-full max-w-md rounded-2xl border-2 bg-card p-8 text-center animate-scale-in',
-            isDraw ? 'border-border' : won ? 'border-success/50' : 'border-destructive/50',
-          )}
-        >
-          <div
-            className={cn(
-              'mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full',
-              isDraw ? 'bg-muted' : won ? 'bg-success/20' : 'bg-destructive/20',
-            )}
-          >
-            <Trophy className={cn('h-10 w-10', isDraw ? 'text-muted-foreground' : won ? 'text-success' : 'text-destructive')} />
-          </div>
-          <h2 className="mb-2 text-2xl font-bold text-foreground">
-            {isDraw ? t('Дурранг!', 'Ничья!') : won ? t('Сиз ютдингиз! 🎉', 'Вы выиграли! 🎉') : t('Сиз ютқаздингиз', 'Вы проиграли')}
-          </h2>
-          {forfeit && (
-            <p className="mb-4 text-sm text-muted-foreground">
-              {won ? t('Рақиб мусобақадан чиқди', 'Соперник вышел из дуэли') : t('Сиз мусобақадан чиқдингиз', 'Вы вышли из дуэли')}
-            </p>
-          )}
-          <div className="mb-6 flex items-center justify-center gap-6">
-            <div>
-              <p className="text-sm text-muted-foreground">{t('Сиз', 'Вы')}</p>
-              <p className="text-3xl font-bold text-foreground">{duel.my_score ?? 0}</p>
-            </div>
-            <span className="text-muted-foreground">:</span>
-            <div>
-              <p className="text-sm text-muted-foreground">{duel.opponent_user.login}</p>
-              <p className="text-3xl font-bold text-foreground">{duel.opponent_score ?? 0}</p>
-            </div>
-          </div>
-          <Button onClick={() => navigate('/leaderboard', { replace: true })} className="mb-3 w-full">
-            <Trophy className="mr-2 h-4 w-4" />
-            {duel.source === 'random' ? t('Янги рақиб излаш', 'Найти нового соперника') : t('Турнир жадвали', 'Таблица турнира')}
-          </Button>
-          <Button variant="outline" onClick={() => navigate('/', { replace: true })} className="w-full">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('Бош саҳифа', 'На главную')}
-          </Button>
-        </div>
-      </Centered>
+      <ResultStage
+        key={won ? 'w' : 'l'}
+        kind={won ? 'crown' : 'lose'}
+        big={`${duel.my_score ?? 0} : ${duel.opponent_score ?? 0}`}
+        title={isDraw ? t('Дурранг!', 'Ничья!') : won ? t('Сиз ютдингиз!', 'Вы победили!') : t('Иккинчи ўрин', 'Второе место')}
+        note={forfeit ? (won ? t('Рақиб мусобақадан чиқди', 'Соперник вышел из дуэли') : t('Сиз мусобақадан чиқдингиз', 'Вы вышли из дуэли')) : undefined}
+        avatarUrl={safeStorage.getItem('avatar_url')}
+        letter={myLogin}
+        signText={isDraw ? '1' : undefined}
+        actions={[
+          { label: duel.source === 'random' ? t('Янги рақиб излаш', 'Найти нового соперника') : t('Турнир жадвали', 'Таблица турнира'), onClick: () => navigate('/leaderboard', { replace: true }) },
+          { label: t('Бош саҳифа', 'На главную'), onClick: () => navigate('/', { replace: true }) },
+        ]}
+      />
     );
   }
 
@@ -369,26 +342,17 @@ const DuelPage = () => {
 
   if (untilStart > 0) {
     return (
-      <Centered>
-        <div className="w-full max-w-md rounded-2xl border-2 bg-card p-8 text-center">
-          <Avatar className="mx-auto mb-3 h-14 w-14">
-            <AvatarImage src={duel.opponent_user.avatar_url ?? undefined} />
-            <AvatarFallback>{duel.opponent_user.login.slice(0, 1).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <p className="text-sm text-muted-foreground">{t('Рақиб', 'Соперник')}</p>
-          <p className="mb-6 text-lg font-bold text-foreground">{duel.opponent_user.login}</p>
-          <p key={Math.ceil(untilStart / 1000)} className="mb-2 text-7xl font-extrabold text-primary animate-scale-in">
-            {Math.max(1, Math.ceil(untilStart / 1000))}
-          </p>
-          <p className="mb-6 text-muted-foreground">{t('Тайёр бўлинг!', 'Приготовьтесь!')}</p>
-          <Button variant="outline" onClick={() => setLeaveOpen(true)}>
-            <DoorOpen className="mr-2 h-4 w-4" />
-            {t('Чиқиш', 'Выйти')}
-          </Button>
-        </div>
+      <CountdownStage
+        me={{ name: safeStorage.getItem('login') ?? t('Сиз', 'Вы'), avatarUrl: safeStorage.getItem('avatar_url') }}
+        rival={{ name: duel.opponent_user.login, avatarUrl: duel.opponent_user.avatar_url }}
+        count={Math.ceil(untilStart / 1000)}
+        ready={t('Тайёр бўлинг!', 'Приготовьтесь!')}
+        exitLabel={t('Чиқиш', 'Выйти')}
+        onExit={() => setLeaveOpen(true)}
+      >
         {leaveDialog}
         <StickerLayer items={stickerFeed.items} />
-      </Centered>
+      </CountdownStage>
     );
   }
 

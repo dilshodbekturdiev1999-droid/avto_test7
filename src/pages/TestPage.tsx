@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { ResultStage } from '@/features/celebrate/stage/ResultStage';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Trophy, RotateCcw, Wrench, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { useTopic, useQuestionsWithAnswers } from '@/hooks/useSupabase';
 import { QuestionView } from '@/components/QuestionView';
 import { QuestionNumbers } from '@/components/QuestionNumbers';
@@ -10,7 +11,7 @@ import { recordAnswer } from '@/features/study/studyState';
 import { celebrate } from '@/features/celebrate/celebrate';
 import { SaveButton } from '@/features/study/SaveButton';
 import { Button } from '@/components/ui/button';
-import { cn, isAnswerCorrect } from '@/lib/utils';
+import { isAnswerCorrect } from '@/lib/utils';
 import { useT } from '@/hooks/useT';
 
 function formatDuration(totalSeconds: number): string {
@@ -206,24 +207,12 @@ const TestPage = () => {
   // Mistake mode finished screen
   if (mistakeMode && mistakeFinished) {
     return (
-      <div className="min-h-screen flex items-center justify-center py-8 px-4">
-        <div className="max-w-md w-full text-center p-8 rounded-2xl border-2 bg-card border-success/50 animate-scale-in">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 bg-success/20">
-            <CheckCircle2 className="w-10 h-10 text-success" />
-          </div>
-          <h2 className="text-2xl font-bold text-foreground mb-2">{t('Аъло!', 'Отлично!')}</h2>
-          <p className="text-muted-foreground mb-8">
-            {t('Барча хатолар устида ишладингиз.', 'Вы разобрали все ошибки.')}
-          </p>
-          <Button
-            onClick={() => navigate(`/lesson/${topic?.lesson_id}`)}
-            className="w-full"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {t('Мавзуларга қайтиш', 'Вернуться к темам')}
-          </Button>
-        </div>
-      </div>
+      <ResultStage
+        kind="passed"
+        value={100}
+        title={t('Барча хатолар тузатилди', 'Все ошибки исправлены')}
+        actions={[{ label: t('Мавзуларга қайтиш', 'Вернуться к темам'), onClick: () => navigate(`/lesson/${topic?.lesson_id}`) }]}
+      />
     );
   }
 
@@ -278,72 +267,26 @@ const TestPage = () => {
   if (isFinished) {
     const passed = score >= 95;
     const canReviewMistakes = wrongQuestionIds.length > 0;
-    
+    const toTopics = { label: t('Мавзуларга қайтиш', 'Вернуться к темам'), onClick: () => navigate(`/lesson/${topic?.lesson_id}`) };
+    const review = { label: t('Хатолар устида ишлаш', 'Работа над ошибками'), onClick: handleStartMistakeMode };
+    const best = getTopicProgress(topicId!)?.bestTimeSeconds ?? elapsedSeconds;
     return (
-      <div className="min-h-screen flex items-center justify-center py-8 px-4">
-        <div className={cn(
-          "max-w-md w-full text-center p-8 rounded-2xl border-2 animate-scale-in",
-          passed ? "bg-card border-success/50" : "bg-card border-destructive/50"
-        )}>
-          <div className={cn(
-            "w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6",
-            passed ? "bg-success/20" : "bg-destructive/20"
-          )}>
-            <Trophy className={cn(
-              "w-10 h-10",
-              passed ? "text-success" : "text-destructive"
-            )} />
-          </div>
-          
-          <h2 className="text-2xl font-bold text-foreground mb-2">
-            {passed ? t("Табриклаймиз!", "Поздравляем!") : t("Қайта уриниб кўринг", "Попробуйте ещё раз")}
-          </h2>
-
-          <p className="text-4xl font-bold mb-2" style={{
-            color: passed ? 'hsl(var(--success))' : 'hsl(var(--destructive))'
-          }}>
-            {score.toFixed(0)}%
-          </p>
-
-          <p className="text-muted-foreground mb-2">
-            {passed
-              ? t("Сиз кейинги мавзуга ўтишингиз мумкин!", "Вы можете перейти к следующей теме!")
-              : t("Ўтиш учун 95% тўплашингиз керак", "Для прохождения нужно набрать 95%")}
-          </p>
-
-          {passed && elapsedSeconds !== null && (
-            <p className="text-sm text-muted-foreground mb-8">
-              {isNewRecord ? t('🏆 Янги рекорд! ', '🏆 Новый рекорд! ') : t('Вақт: ', 'Время: ')}
-              {formatDuration(getTopicProgress(topicId!)?.bestTimeSeconds ?? elapsedSeconds)}
-              {' '}({getTopicProgress(topicId!)?.bestTimeQuestionCount ?? totalQuestions} {t('та савол', 'вопросов')})
-            </p>
-          )}
-          {!passed && <div className="mb-8" />}
-
-          <div className="flex flex-col gap-3">
-            {canReviewMistakes && (
-              <Button onClick={handleStartMistakeMode} className="w-full">
-                <Wrench className="w-4 h-4 mr-2" />
-                {t('Xatolar ustida ishlash', 'Работа над ошибками')}
-              </Button>
-            )}
-            {!passed && (
-              <Button onClick={handleRestart} variant="outline" className="w-full">
-                <RotateCcw className="w-4 h-4 mr-2" />
-                {t('Қайта бошлаш', 'Начать заново')}
-              </Button>
-            )}
-            <Button
-              variant={passed && !canReviewMistakes ? "default" : "outline"}
-              onClick={() => navigate(`/lesson/${topic?.lesson_id}`)}
-              className="w-full"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              {t('Мавзуларга қайтиш', 'Вернуться к темам')}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <ResultStage
+        key={passed ? 'p' : 'f'}
+        kind={passed ? 'passed' : 'failed'}
+        value={score}
+        title={passed ? t('Мавзу ўтилди!', 'Тема пройдена!') : t('Мавзу ўтилмади', 'Тема не пройдена')}
+        note={passed && isNewRecord && best !== null ? `${t('Янги рекорд', 'Новый рекорд')}: ${formatDuration(best)}` : undefined}
+        actions={
+          passed
+            ? [toTopics, ...(canReviewMistakes ? [{ ...review, kind: 'secondary' as const }] : [])]
+            : [
+                { label: t('Қайта бошлаш', 'Начать заново'), onClick: handleRestart },
+                ...(canReviewMistakes ? [{ ...review, kind: 'secondary' as const }] : []),
+                { ...toTopics, kind: 'link' as const },
+              ]
+        }
+      />
     );
   }
 

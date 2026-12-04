@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ResultStage } from '@/features/celebrate/stage/ResultStage';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ClipboardX, Layers, ListOrdered, RotateCcw, Shuffle, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Layers, ListOrdered, Shuffle } from 'lucide-react';
 import { PageShell } from '@/components/PageShell';
 import { LockedFeature } from '@/components/LockedFeature';
 import { TestShell } from '@/components/TestShell';
@@ -185,42 +186,18 @@ const AllQuestionsPage = () => {
     const answered = Object.keys(session.answers).length;
     const wrong = answered - correct;
     const pct = answered > 0 ? Math.round((correct / answered) * 100) : 0;
+    const good = pct >= 95;
     return (
-      <div className="flex min-h-screen items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md rounded-2xl border-2 border-border bg-card p-8 text-center animate-scale-in">
-          <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-primary/15">
-            <Trophy className="h-10 w-10 text-primary" />
-          </div>
-          <h2 className="mb-1 text-2xl font-bold text-foreground">{t('Натижа', 'Результат')}</h2>
-          <p className="mb-1 text-4xl font-bold text-primary">{pct}%</p>
-          <p className="mb-6 text-sm text-muted-foreground">
-            {t('Жавоб берилди', 'Отвечено')}: {answered} / {questions.length} · ✓ {correct} · ✗ {wrong}
-          </p>
-          <div className="flex flex-col gap-3">
-            {wrong > 0 && (
-              <Button onClick={() => navigate('/mistakes')} className="w-full">
-                <ClipboardX className="mr-2 h-4 w-4" />
-                Mening Xatolarim
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setSession(null);
-                setFinished(false);
-              }}
-            >
-              <RotateCcw className="mr-2 h-4 w-4" />
-              {t('Яна бошлаш', 'Начать заново')}
-            </Button>
-            <Button variant="outline" className="w-full" onClick={() => navigate('/')}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              {t('Бош саҳифа', 'На главную')}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <ResultStage
+        kind={good ? 'passed' : 'failed'}
+        value={pct}
+        title={`${correct} / ${answered} ${t('тўғри', 'верно')}`}
+        actions={[
+          ...(wrong > 0 ? [{ label: 'Mening Xatolarim', onClick: () => navigate('/mistakes') }] : []),
+          { label: t('Яна бошлаш', 'Начать заново'), onClick: () => { setSession(null); setFinished(false); }, kind: wrong > 0 ? ('secondary' as const) : ('primary' as const) },
+          { label: t('Бош саҳифа', 'На главную'), onClick: () => navigate('/'), kind: 'link' as const },
+        ]}
+      />
     );
   }
 

@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { ResultStage } from '@/features/celebrate/stage/ResultStage';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Trophy, RotateCcw, Play, Wrench, CheckCircle2, Lock } from 'lucide-react';
+import { ArrowLeft, Trophy, RotateCcw, Play, Lock } from 'lucide-react';
 import { QuestionView } from '@/components/QuestionView';
 import { TestShell } from '@/components/TestShell';
 import { recordAnswer } from '@/features/study/studyState';
@@ -301,21 +302,12 @@ const YakuniyTestPage = () => {
   // Mistake mode finished screen
   if (mistakeMode && mistakeFinished) {
     return (
-      <div className="min-h-screen flex items-center justify-center py-8 px-4">
-        <div className="max-w-md w-full text-center p-8 rounded-2xl border-2 bg-card border-success/50 animate-scale-in">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 bg-success/20">
-            <CheckCircle2 className="w-10 h-10 text-success" />
-          </div>
-          <h2 className="text-2xl font-bold text-foreground mb-2">{t('Аъло!', 'Отлично!')}</h2>
-          <p className="text-muted-foreground mb-8">
-            {t('Барча хатолар устида ишладингиз.', 'Вы разобрали все ошибки.')}
-          </p>
-          <Button onClick={() => navigate('/')} className="w-full">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {t('Бош саҳифага қайтиш', 'Вернуться на главную')}
-          </Button>
-        </div>
-      </div>
+      <ResultStage
+        kind="passed"
+        value={100}
+        title={t('Барча хатолар тузатилди', 'Все ошибки исправлены')}
+        actions={[{ label: t('Бош саҳифа', 'На главную'), onClick: () => navigate('/') }]}
+      />
     );
   }
 
@@ -365,61 +357,18 @@ const YakuniyTestPage = () => {
   if (isFinished) {
     const passed = score >= 95;
     const canReviewMistakes = wrongQuestionIds.length > 0;
-    
     return (
-      <div className="min-h-screen flex items-center justify-center py-8 px-4">
-        <div className={cn(
-          "max-w-md w-full text-center p-8 rounded-2xl border-2 animate-scale-in",
-          passed ? "bg-card border-success/50" : "bg-card border-destructive/50"
-        )}>
-          <div className={cn(
-            "w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6",
-            passed ? "bg-success/20" : "bg-destructive/20"
-          )}>
-            <Trophy className={cn(
-              "w-10 h-10",
-              passed ? "text-success" : "text-destructive"
-            )} />
-          </div>
-          
-          <h2 className="text-2xl font-bold text-foreground mb-2">
-            {passed ? t("Табриклаймиз!", "Поздравляем!") : t("Қайта уриниб кўринг", "Попробуйте ещё раз")}
-          </h2>
-
-          <p className="text-4xl font-bold mb-2" style={{
-            color: passed ? 'hsl(var(--success))' : 'hsl(var(--destructive))'
-          }}>
-            {score.toFixed(0)}%
-          </p>
-
-          <p className="text-muted-foreground mb-8">
-            {passed
-              ? t("Сиз Yakuniy Testни муваффақиятли топширдингиз!", "Вы успешно прошли финальный тест!")
-              : t("Ўтиш учун 95% тўплашингиз керак", "Для прохождения нужно набрать 95%")}
-          </p>
-
-          <div className="flex flex-col gap-3">
-            {canReviewMistakes && (
-              <Button onClick={handleStartMistakeMode} className="w-full">
-                <Wrench className="w-4 h-4 mr-2" />
-                {t('Xatolar ustida ishlash', 'Работа над ошибками')}
-              </Button>
-            )}
-            <Button onClick={handleRestart} variant={canReviewMistakes ? "outline" : "default"} className="w-full">
-              <RotateCcw className="w-4 h-4 mr-2" />
-              {t('Яна уриниб кўриш', 'Попробовать снова')}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => navigate('/')}
-              className="w-full"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              {t('Бош саҳифага қайтиш', 'Вернуться на главную')}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <ResultStage
+        key={passed ? 'p' : 'f'}
+        kind={passed ? 'passed' : 'failed'}
+        value={score}
+        title={passed ? t('Якуний тест топширилди!', 'Итоговый тест сдан!') : t('Якуний тест топширилмади', 'Итоговый тест не сдан')}
+        actions={[
+          ...(canReviewMistakes ? [{ label: t('Хатолар устида ишлаш', 'Работа над ошибками'), onClick: handleStartMistakeMode }] : []),
+          { label: t('Қайта бошлаш', 'Начать заново'), onClick: handleRestart, kind: canReviewMistakes ? ('secondary' as const) : ('primary' as const) },
+          { label: t('Бош саҳифа', 'На главную'), onClick: () => navigate('/'), kind: 'link' as const },
+        ]}
+      />
     );
   }
 

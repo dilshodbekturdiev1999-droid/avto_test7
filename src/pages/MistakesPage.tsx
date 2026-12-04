@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ResultStage } from '@/features/celebrate/stage/ResultStage';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardX, Play } from 'lucide-react';
 import { PageShell } from '@/components/PageShell';
@@ -112,23 +113,15 @@ function MistakesPractice({ queue, onExit }: { queue: IndexedQuestion[]; onExit:
   };
 
   if (finished) {
+    const all = fixed === total;
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
-        <div className="w-full max-w-md rounded-2xl border-2 border-success/50 bg-card p-8 text-center animate-scale-in">
-          <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-success" />
-          <h2 className="mb-2 text-2xl font-bold text-foreground">
-            {fixed === total ? t('Аъло!', 'Отлично!') : t('Яхши уриниш', 'Хорошая попытка')}
-          </h2>
-          <p className="mb-6 text-muted-foreground">
-            {t('Тузатилди', 'Исправлено')}: {fixed} / {total}
-            {fixed < total && ` · ${t('қолганлари рўйхатда', 'остальные остались в списке')}`}
-          </p>
-          <Button className="w-full" onClick={onExit}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('Рўйхатга қайтиш', 'К списку')}
-          </Button>
-        </div>
-      </div>
+      <ResultStage
+        key={all ? 'p' : 'f'}
+        kind={all ? 'passed' : 'failed'}
+        big={`${fixed} / ${total}`}
+        title={all ? t('Барча хатолар тузатилди', 'Все ошибки исправлены') : t('Хатолар тузатилди', 'Ошибки исправлены')}
+        actions={[{ label: t('Рўйхатга қайтиш', 'К списку'), onClick: onExit }]}
+      />
     );
   }
 

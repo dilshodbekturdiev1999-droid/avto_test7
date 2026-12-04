@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { safeStorage } from '@/lib/safeStorage';
+import { CountdownStage } from '@/features/celebrate/stage/CountdownStage';
+import { ResultStage } from '@/features/celebrate/stage/ResultStage';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, DoorOpen, Loader2, Swords, Trophy } from 'lucide-react';
+import { DoorOpen, Loader2 } from 'lucide-react';
 import { QuestionView } from '@/components/QuestionView';
 import { QuestionNumbers } from '@/components/QuestionNumbers';
 import { TestShell } from '@/components/TestShell';
@@ -287,21 +290,17 @@ const BotDuelPage = () => {
 
   if (phase === 'countdown') {
     return (
-      <Centered>
-        <div className="w-full max-w-md rounded-2xl border-2 bg-card p-8 text-center">
-          <div className="mx-auto mb-3 w-fit">{botAvatar('h-14 w-14')}</div>
-          <p className="text-sm text-muted-foreground">{t('Рақиб', 'Соперник')}</p>
-          <p className="mb-6 text-lg font-bold text-foreground">{botName}</p>
-          <p key={count} className="mb-2 text-7xl font-extrabold text-primary animate-scale-in">{Math.max(1, count)}</p>
-          <p className="mb-6 text-muted-foreground">{t('Тайёр бўлинг!', 'Приготовьтесь!')}</p>
-          <Button variant="outline" onClick={() => setLeaveOpen(true)}>
-            <DoorOpen className="mr-2 h-4 w-4" />
-            {t('Чиқиш', 'Выйти')}
-          </Button>
-        </div>
+      <CountdownStage
+        me={{ name: safeStorage.getItem('login') ?? t('Сиз', 'Вы'), avatarUrl: safeStorage.getItem('avatar_url') }}
+        rival={{ name: botName }}
+        count={count}
+        ready={t('Тайёр бўлинг!', 'Приготовьтесь!')}
+        exitLabel={t('Чиқиш', 'Выйти')}
+        onExit={() => setLeaveOpen(true)}
+      >
         {leaveDialog}
         <StickerLayer items={feed.items} />
-      </Centered>
+      </CountdownStage>
     );
   }
 
@@ -309,41 +308,22 @@ const BotDuelPage = () => {
     const won = result === 'win';
     const draw = result === 'draw';
     return (
-      <Centered>
-        <div className={cn('w-full max-w-md rounded-2xl border-2 bg-card p-8 text-center animate-scale-in', draw ? 'border-border' : won ? 'border-success/50' : 'border-destructive/50')}>
-          <div className={cn('mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full', draw ? 'bg-muted' : won ? 'bg-success/20' : 'bg-destructive/20')}>
-            <Trophy className={cn('h-10 w-10', draw ? 'text-muted-foreground' : won ? 'text-success' : 'text-destructive')} />
-          </div>
-          <h2 className="mb-2 text-2xl font-bold text-foreground">
-            {draw ? t('Дурранг!', 'Ничья!') : won ? t('Сиз ютдингиз! 🎉', 'Вы выиграли! 🎉') : t('Бу сафар ютқаздингиз', 'В этот раз проиграли')}
-          </h2>
-          <p className="mb-5 text-sm text-muted-foreground">{t('Машқ ўйини — жадвалга таъсир қилмайди', 'Тренировочная игра — таблицу не меняет')}</p>
-          <div className="mb-6 flex items-center justify-center gap-6">
-            <div>
-              <p className="text-sm text-muted-foreground">{t('Сиз', 'Вы')}</p>
-              <p className="text-3xl font-bold text-foreground">{myScore}</p>
-            </div>
-            <span className="text-muted-foreground">:</span>
-            <div>
-              <p className="text-sm text-muted-foreground">{botName}</p>
-              <p className="text-3xl font-bold text-foreground">{botScore}</p>
-            </div>
-          </div>
-          <Button onClick={() => setRound((r) => r + 1)} className="mb-3 w-full">
-            <Swords className="mr-2 h-4 w-4" />
-            {t('Яна ўйнаш', 'Сыграть ещё')}
-          </Button>
-          <Button variant="outline" onClick={() => leave('/leaderboard')} className="mb-3 w-full">
-            <Trophy className="mr-2 h-4 w-4" />
-            {t('Турнирга қайтиш', 'К турниру')}
-          </Button>
-          <Button variant="ghost" onClick={() => leave('/')} className="w-full">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('Бош саҳифа', 'На главную')}
-          </Button>
-        </div>
+      <ResultStage
+        key={`${round}${won ? 'w' : 'l'}`}
+        kind={won ? 'crown' : 'lose'}
+        big={`${myScore} : ${botScore}`}
+        title={draw ? t('Дурранг!', 'Ничья!') : won ? t('Сиз ютдингиз!', 'Вы победили!') : t('Иккинчи ўрин', 'Второе место')}
+        avatarUrl={safeStorage.getItem('avatar_url')}
+        letter={safeStorage.getItem('login') ?? ''}
+        signText={draw ? '1' : undefined}
+        actions={[
+          { label: t('Яна ўйнаш', 'Сыграть ещё'), onClick: () => setRound((r) => r + 1) },
+          { label: t('Турнирга қайтиш', 'К турниру'), onClick: () => leave('/leaderboard') },
+          { label: t('Бош саҳифа', 'На главную'), onClick: () => leave('/'), kind: 'link' },
+        ]}
+      >
         <StickerLayer items={feed.items} />
-      </Centered>
+      </ResultStage>
     );
   }
 
