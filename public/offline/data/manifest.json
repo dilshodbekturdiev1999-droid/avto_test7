@@ -1,11 +1,12 @@
 {
-  "version": "2026-11-20T09:16:06.654Z",
+  "version": "2026-12-05T06:50:24.069Z",
   "counts": {
     "lessons": 8,
     "topics": 44,
     "questions_uz": 1295,
+    "questions_uzl": 1295,
     "questions_ru": 1161,
     "traffic_signs": 248,
-    "images": 0
+    "images": 248
   }
 }

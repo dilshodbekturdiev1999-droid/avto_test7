@@ -13,7 +13,7 @@ import { useOnlineUsers } from '@/hooks/usePresence';
 import { cn } from '@/lib/utils';
 import { safeStorage } from '@/lib/safeStorage';
 import { useT } from '@/hooks/useT';
-import { getTestLang } from '@/lib/testLang';
+import { useTestLang } from '@/hooks/useTestLang';
 import '@/features/tournament/tournament.css';
 
 
@@ -32,7 +32,8 @@ const LeaderboardPage = () => {
   const challengeFriend = useChallengeFriend();
   const respondDuel = useRespondDuel();
   const t = useT();
-  const isRu = getTestLang() === 'ru';
+  const [lang] = useTestLang();
+  const isRu = lang === 'ru';
   const match = useRandomMatch((duelId) => navigate(`/duel/${duelId}`));
 
   const onlineCount = useOnlineCount();
@@ -167,7 +168,7 @@ const LeaderboardPage = () => {
                         <AvatarFallback>{d.opponent_user.login.slice(0, 1).toUpperCase()}</AvatarFallback>
                       </Avatar>
                       <span className="text-sm text-muted-foreground">
-                        {isRu ? `Ожидаем ответа от ${d.opponent_user.login}...` : `${d.opponent_user.login} жавобини кутмоқда...`}
+                        {isRu ? `Ожидаем ответа от ${d.opponent_user.login}...` : `${d.opponent_user.login} ${t('жавобини кутмоқда...', 'ждём ответа...')}`}
                       </span>
                     </button>
                   ))}
@@ -185,7 +186,7 @@ const LeaderboardPage = () => {
                         <AvatarFallback>{d.opponent_user.login.slice(0, 1).toUpperCase()}</AvatarFallback>
                       </Avatar>
                       <span className="text-sm text-foreground">
-                        {isRu ? `Дуэль с ${d.opponent_user.login} продолжается` : `${d.opponent_user.login} билан мусобақа давом этмоқда`}
+                        {isRu ? `Дуэль с ${d.opponent_user.login} продолжается` : `${d.opponent_user.login} ${t('билан мусобақа давом этмоқда', 'дуэль продолжается')}`}
                       </span>
                     </button>
                   ))}

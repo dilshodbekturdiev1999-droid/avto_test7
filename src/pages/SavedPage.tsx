@@ -11,7 +11,7 @@ import { SaveButton } from '@/features/study/SaveButton';
 import { useQuestionEntries } from '@/features/study/useQuestionEntries';
 import { CHEAT_SHEETS } from '@/features/cheatsheets/cheatsheets';
 import { SheetIconBadge } from '@/features/cheatsheets/SheetIconBadge';
-import { SHEET_RU } from '@/features/cheatsheets/ru';
+import { sheetText } from '@/features/cheatsheets/sheetText';
 import { useTestLang } from '@/hooks/useTestLang';
 
 type Tab = 'question' | 'sign' | 'cheatsheet';
@@ -25,7 +25,7 @@ const SavedPage = () => {
   const t = useT();
   const navigate = useNavigate();
   const [lang] = useTestLang();
-  const tr = (s: string) => (lang === 'ru' ? SHEET_RU[s] ?? s : s);
+  const tr = (s: string) => sheetText(s, lang);
   useStudyVersion();
   const [tab, setTab] = useState<Tab>('question');
   const questionIds = getSavedKeys('question');
@@ -51,7 +51,7 @@ const SavedPage = () => {
   ];
 
   return (
-    <PageShell title="Saqlanganlar" icon={<Bookmark className="h-5 w-5" />}>
+    <PageShell title={t('Сақланганлар', 'Сохранённые')} icon={<Bookmark className="h-5 w-5" />}>
       <div className="mb-4 flex gap-2">
         {tabs.map((x) => (
           <button

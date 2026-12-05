@@ -245,7 +245,7 @@ const YakuniyTestPage = () => {
           </div>
           
           <h2 className="text-2xl font-bold text-foreground mb-4">
-            {t('Yakuniy Test', 'Финальный тест')}
+            {t('Якуний тест', 'Финальный тест')}
           </h2>
 
           <p className="text-muted-foreground mb-4">
@@ -328,7 +328,7 @@ const YakuniyTestPage = () => {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-              {t('Xatolar ustida ishlash', 'Работа над ошибками')}
+              {t('Хатолар устида ишлаш', 'Работа над ошибками')}
             </span>
             <span className="shrink-0 text-sm text-muted-foreground">
               {t('Қолди', 'Осталось')}: {remaining}/{mistakeInitialCount}
@@ -394,7 +394,7 @@ const YakuniyTestPage = () => {
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            {t('Yakuniy Test', 'Финальный тест')}
+            {t('Якуний тест', 'Финальный тест')}
           </span>
           <span className="shrink-0 text-sm text-muted-foreground">
             {currentIndex + 1}/{totalQuestions}

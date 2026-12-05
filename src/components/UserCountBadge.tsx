@@ -77,7 +77,7 @@ export function UserCountBadge() {
         <span className="relative inline-flex h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-green-500" />
       </span>
       <span>
-        {t('Foydalanuvchilar soni', 'Количество пользователей')}: <span className="font-semibold text-foreground">{displayed.toLocaleString('ru-RU')}</span>
+        {t('Фойдаланувчилар сони', 'Количество пользователей')}: <span className="font-semibold text-foreground">{displayed.toLocaleString('ru-RU')}</span>
       </span>
     </div>
   );

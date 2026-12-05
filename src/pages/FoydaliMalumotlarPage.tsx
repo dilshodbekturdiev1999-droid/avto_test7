@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { useTrafficSigns } from '@/hooks/useSupabase';
 import type { TrafficSign } from '@/types/database';
 import { useT } from '@/hooks/useT';
-import { getTestLang } from '@/lib/testLang';
+import { useTestLang } from '@/hooks/useTestLang';
+import { skeleton } from '@/features/search/skeleton';
 import { SaveButton } from '@/features/study/SaveButton';
 
 // Fixed display order for categories.
@@ -63,8 +64,11 @@ const FoydaliMalumotlarPage = () => {
   const [search, setSearch] = useState('');
   const [openSign, setOpenSign] = useState<TrafficSign | null>(null);
   const t = useT();
-  const isRu = getTestLang() === 'ru';
-  const categoryLabel = (name: string) => (isRu ? CATEGORY_RU[name] ?? name : name);
+  const [lang] = useTestLang();
+  const categoryLabel = (name: string) => {
+    if (lang === 'ru') return CATEGORY_RU[name] ?? name;
+    return (signs ?? []).find((s) => s.category === name)?.category_label ?? name;
+  };
 
   const categoriesWithPreview = useMemo(() => {
     const byCategory = new Map<string, TrafficSign[]>();
@@ -81,14 +85,15 @@ const FoydaliMalumotlarPage = () => {
 
   const filteredSigns = useMemo(() => {
     const all = signs ?? [];
-    const query = search.trim().toLowerCase();
+    // letters-blind: a Latin query finds a Cyrillic title and back (same rule as the search page)
+    const query = skeleton(search);
     const base = category ? all.filter((s) => s.category === category) : all;
     if (!query) return category ? base : [];
     return base.filter(
       (s) =>
         s.number.toLowerCase().includes(query) ||
-        s.title.toLowerCase().includes(query) ||
-        s.description.toLowerCase().includes(query)
+        skeleton(s.title).includes(query) ||
+        skeleton(s.description ?? '').includes(query)
     );
   }, [signs, category, search]);
 
@@ -106,7 +111,7 @@ const FoydaliMalumotlarPage = () => {
             <ArrowLeft className="w-5 h-5" />
           </button>
           <h1 className="text-2xl font-bold text-foreground">
-            {category ? categoryLabel(category) : t("Foydali ma'lumotlar", 'Полезная информация')}
+            {category ? categoryLabel(category) : t('Фойдали маълумотлар', 'Полезная информация')}
           </h1>
         </div>
 
@@ -115,7 +120,7 @@ const FoydaliMalumotlarPage = () => {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('Qidirish...', 'Поиск...')}
+            placeholder={t('Қидириш...', 'Поиск...')}
             className="pl-10 h-12"
           />
         </div>

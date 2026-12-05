@@ -38,22 +38,23 @@ import { setAccessInfo } from '@/hooks/useAuth';
 import { safeStorage } from '@/lib/safeStorage';
 import { logClientError } from '@/lib/clientLog';
 import { takePendingTariff } from '@/lib/pendingTariff';
+import { useT } from '@/hooks/useT';
 
-const ERROR_MESSAGES: Record<string, string> = {
-  phone_not_allowed: 'Бу телефон рақами базада топилмади',
-  phone_already_registered: 'Бу телефон рақами билан аккаунт аллақачон яратилган',
-  login_taken: 'Бу логин банд, бошқасини танланг',
-  invalid_credentials: 'Логин ёки парол нотўғри',
-  access_revoked: 'Сизнинг рухсатингиз бекор қилинди',
-  invalid_input: 'Маълумотларни тўғри киритинг',
-  phone_not_verified: 'Телефон рақами ҳали тасдиқланмаган',
-  verification_expired: 'Тасдиқлаш муддати тугади, қайта уриниб кўринг',
-  phone_not_registered: 'Бу рақам билан аккаунт топилмади',
-  ip_not_allowed: 'Бу аккаунт фақат ўқув марказидан ишлайди',
-  internal_error: 'Серверда хатолик юз берди (internal_error)',
-  network_error: 'Интернет билан боғланиш йўқ (network_error)',
-  device_mismatch: 'Янги қурилма: Telegram орқали тасдиқлаш керак',
-  storage_blocked: 'Браузер маълумот сақлашга рухсат бермаяпти. Инкогнито режимидан чиқинг ёки cookie/сайт маълумотларига рухсат беринг.',
+const ERROR_MESSAGES: Record<string, [string, string]> = {
+  phone_not_allowed: ['Бу телефон рақами базада топилмади', 'Этот номер телефона не найден в базе'],
+  phone_already_registered: ['Бу телефон рақами билан аккаунт аллақачон яратилган', 'Аккаунт с этим номером телефона уже создан'],
+  login_taken: ['Бу логин банд, бошқасини танланг', 'Этот логин занят, выберите другой'],
+  invalid_credentials: ['Логин ёки парол нотўғри', 'Неверный логин или пароль'],
+  access_revoked: ['Сизнинг рухсатингиз бекор қилинди', 'Ваш доступ отменён'],
+  invalid_input: ['Маълумотларни тўғри киритинг', 'Введите данные правильно'],
+  phone_not_verified: ['Телефон рақами ҳали тасдиқланмаган', 'Номер телефона ещё не подтверждён'],
+  verification_expired: ['Тасдиқлаш муддати тугади, қайта уриниб кўринг', 'Время подтверждения истекло, попробуйте ещё раз'],
+  phone_not_registered: ['Бу рақам билан аккаунт топилмади', 'Аккаунт с этим номером не найден'],
+  ip_not_allowed: ['Бу аккаунт фақат ўқув марказидан ишлайди', 'Этот аккаунт работает только из учебного центра'],
+  internal_error: ['Серверда хатолик юз берди (internal_error)', 'Ошибка на сервере (internal_error)'],
+  network_error: ['Интернет билан боғланиш йўқ (network_error)', 'Нет подключения к интернету (network_error)'],
+  device_mismatch: ['Янги қурилма: Telegram орқали тасдиқлаш керак', 'Новое устройство: нужно подтвердить через Telegram'],
+  storage_blocked: ['Браузер маълумот сақлашга рухсат бермаяпти. Инкогнито режимидан чиқинг ёки cookie/сайт маълумотларига рухсат беринг.', 'Браузер не разрешает сохранять данные. Выйдите из режима инкогнито или разрешите cookie/данные сайта.'],
 };
 
 interface AuthUser {
@@ -181,6 +182,7 @@ function describeError(err: unknown): string {
 }
 
 const AuthPage = () => {
+  const t = useT();
   const restored = useRef(loadFlow());
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>(restored.current?.mode ?? 'login');
   const [registerStep, setRegisterStep] = useState<RegisterStep>(restored.current?.registerStep ?? 'phone');
@@ -231,12 +233,13 @@ const AuthPage = () => {
   }, []);
 
   const showError = (errCode: string | null, detail?: string) => {
-    const base = ERROR_MESSAGES[errCode ?? ''] ?? `Хатолик: ${errCode ?? "noma'lum"}`;
+    const msg = ERROR_MESSAGES[errCode ?? ''];
+    const base = msg ? t(msg[0], msg[1]) : t(`Хатолик: ${errCode ?? 'номаълум'}`, `Ошибка: ${errCode ?? 'неизвестно'}`);
     // Every failed auth attempt is reported silently so we can see the REAL
     // codes students hit (they retell everything as "server error").
     logClientError(`auth:${mode}`, errCode, `${detail ?? ''} | login=${login.trim()}`);
     toast({
-      title: 'Хатолик',
+      title: t('Хатолик', 'Ошибка'),
       description: detail ? `${base} — ${detail}` : base,
       variant: 'destructive',
     });
@@ -305,7 +308,7 @@ const AuthPage = () => {
         }>('phone-verify', { action: 'status', verification_id: urlVerifyId });
 
         if (!status || status.expired) {
-          toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+          toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
           return;
         }
 
@@ -320,7 +323,7 @@ const AuthPage = () => {
               urlVerifyId,
               () => handleDeviceVerified(urlVerifyId, ''),
               () => {
-                toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+                toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
                 resetDeviceVerification();
               },
             );
@@ -337,7 +340,7 @@ const AuthPage = () => {
               urlVerifyId,
               () => setResetStep('password'),
               () => {
-                toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+                toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
                 resetResetFlow();
               },
             );
@@ -353,7 +356,7 @@ const AuthPage = () => {
               urlVerifyId,
               () => setRegisterStep('credentials'),
               () => {
-                toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+                toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
                 resetRegisterFlow();
               },
             );
@@ -368,7 +371,7 @@ const AuthPage = () => {
         deviceVerification.verificationId,
         () => handleDeviceVerified(deviceVerification.verificationId, password),
         () => {
-          toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+          toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
           resetDeviceVerification();
         },
       );
@@ -377,7 +380,7 @@ const AuthPage = () => {
         verificationId,
         () => setRegisterStep('credentials'),
         () => {
-          toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+          toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
           resetRegisterFlow();
         },
       );
@@ -389,7 +392,7 @@ const AuthPage = () => {
           setResetStep('password');
         },
         () => {
-          toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+          toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
           resetResetFlow();
         },
       );
@@ -424,7 +427,7 @@ const AuthPage = () => {
   const handleStartVerification = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!phone.trim()) {
-      toast({ title: 'Хатолик', description: 'Телефон рақамини киритинг', variant: 'destructive' });
+      toast({ title: t('Хатолик', 'Ошибка'), description: t('Телефон рақамини киритинг', 'Введите номер телефона'), variant: 'destructive' });
       return;
     }
 
@@ -437,8 +440,8 @@ const AuthPage = () => {
 
       if (error === 'phone_already_registered') {
         toast({
-          title: 'Аккаунт мавжуд',
-          description: 'Бу телефон рақами билан аккаунт аллақачон яратилган. Логин ва пароль билан киринг.',
+          title: t('Аккаунт мавжуд', 'Аккаунт уже есть'),
+          description: t('Бу телефон рақами билан аккаунт аллақачон яратилган. Логин ва пароль билан киринг.', 'Аккаунт с этим номером уже создан. Войдите по логину и паролю.'),
         });
         setMode('login');
         resetRegisterFlow();
@@ -473,7 +476,7 @@ const AuthPage = () => {
         data.verification_id,
         () => setRegisterStep('credentials'),
         () => {
-          toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+          toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
           resetRegisterFlow();
         },
       );
@@ -488,11 +491,11 @@ const AuthPage = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!login.trim() || password.length < 6) {
-      toast({ title: 'Хатолик', description: 'Маълумотларни тўғри киритинг (парол камида 6 белги)', variant: 'destructive' });
+      toast({ title: t('Хатолик', 'Ошибка'), description: t('Маълумотларни тўғри киритинг (парол камида 6 белги)', 'Введите данные правильно (пароль не короче 6 символов)'), variant: 'destructive' });
       return;
     }
     if (password !== confirmPassword) {
-      toast({ title: 'Хатолик', description: 'Пароллар мос келмади', variant: 'destructive' });
+      toast({ title: t('Хатолик', 'Ошибка'), description: t('Пароллар мос келмади', 'Пароли не совпадают'), variant: 'destructive' });
       return;
     }
     if (!verificationId) {
@@ -551,7 +554,7 @@ const AuthPage = () => {
   const handleStartReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!phone.trim()) {
-      toast({ title: 'Хатолик', description: 'Телефон рақамини киритинг', variant: 'destructive' });
+      toast({ title: t('Хатолик', 'Ошибка'), description: t('Телефон рақамини киритинг', 'Введите номер телефона'), variant: 'destructive' });
       return;
     }
 
@@ -590,7 +593,7 @@ const AuthPage = () => {
           setResetStep('password');
         },
         () => {
-          toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+          toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
           resetResetFlow();
         },
       );
@@ -605,11 +608,11 @@ const AuthPage = () => {
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) {
-      toast({ title: 'Хатолик', description: 'Парол камида 6 белгидан иборат бўлиши керак', variant: 'destructive' });
+      toast({ title: t('Хатолик', 'Ошибка'), description: t('Парол камида 6 белгидан иборат бўлиши керак', 'Пароль должен быть не короче 6 символов'), variant: 'destructive' });
       return;
     }
     if (password !== confirmPassword) {
-      toast({ title: 'Хатолик', description: 'Пароллар мос келмади', variant: 'destructive' });
+      toast({ title: t('Хатолик', 'Ошибка'), description: t('Пароллар мос келмади', 'Пароли не совпадают'), variant: 'destructive' });
       return;
     }
     if (!verificationId) {
@@ -638,7 +641,7 @@ const AuthPage = () => {
       setMode('login');
       resetResetFlow();
 
-      toast({ title: 'Муваффақият', description: 'Парол ўзгартирилди. Энди янги парол билан киринг' });
+      toast({ title: t('Муваффақият', 'Готово'), description: t('Парол ўзгартирилди. Энди янги парол билан киринг', 'Пароль изменён. Теперь войдите с новым паролем') });
     } catch (err) {
       console.error('reset password failed:', err);
       showError(null);
@@ -685,7 +688,7 @@ const AuthPage = () => {
         data.verification_id,
         () => handleDeviceVerified(data.verification_id, password),
         () => {
-          toast({ title: 'Муддат тугади', description: 'Қайта уриниб кўринг', variant: 'destructive' });
+          toast({ title: t('Муддат тугади', 'Время истекло'), description: t('Қайта уриниб кўринг', 'Попробуйте ещё раз'), variant: 'destructive' });
           resetDeviceVerification();
         },
       );
@@ -713,7 +716,7 @@ const AuthPage = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!login.trim() || !password) {
-      toast({ title: 'Хатолик', description: 'Логин ва паролни киритинг', variant: 'destructive' });
+      toast({ title: t('Хатолик', 'Ошибка'), description: t('Логин ва паролни киритинг', 'Введите логин и пароль'), variant: 'destructive' });
       return;
     }
 
@@ -737,10 +740,10 @@ const AuthPage = () => {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[rgb(8_16_50/0.55)]" />
         <div className="relative max-w-[520px]">
           <img src={logoOnDark} alt="Prava On" style={{ height: 40 }} className="w-auto brightness-0 invert" />
-          <h2 className="w-title mt-7 mb-2.5 text-[2.5rem]">Имтиҳонни биринчи уринишда топширинг</h2>
-          <p className="mb-8 text-base opacity-85">Ҳақиқий имтиҳон саволлари, изоҳ ва хатолар устида ишлаш</p>
+          <h2 className="w-title mt-7 mb-2.5 text-[2.5rem]">{t('Имтиҳонни биринчи уринишда топширинг', 'Сдайте экзамен с первой попытки')}</h2>
+          <p className="mb-8 text-base opacity-85">{t('Ҳақиқий имтиҳон саволлари, изоҳ ва хатолар устида ишлаш', 'Настоящие экзаменационные вопросы, пояснения и работа над ошибками')}</p>
           <div className="flex gap-9">
-            {[['1300+', 'савол'], ['44', 'мавзу'], ['14', 'имтиҳон маркази']].map(([x, y]) => (
+            {[['1300+', t('савол', 'вопросов')], ['44', t('мавзу', 'тем')], ['14', t('имтиҳон маркази', 'экзаменационных центров')]].map(([x, y]) => (
               <div key={y}><p className="w-num text-3xl font-bold">{x}</p><p className="text-[13px] opacity-80">{y}</p></div>
             ))}
           </div>
@@ -760,7 +763,7 @@ const AuthPage = () => {
           to="/"
           className="inline-block mb-4 font-mono text-[12px] uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
         >
-          ← Бош саҳифага
+          {t('← Бош саҳифага', '← На главную')}
         </Link>
         <div className="py-2">
           <div className="mb-7">
@@ -768,14 +771,14 @@ const AuthPage = () => {
               <AuthArt />
               <div className="relative">
                 <img src={logoOnDark} alt="Prava On" style={{ height: 28 }} className="w-auto brightness-0 invert" />
-                <p className="w-title mt-4 text-[1.35rem]">Имтиҳонни биринчи уринишда топширинг</p>
-                <p className="mt-1 text-sm opacity-85">1300+ савол · 44 мавзу · 14 марказ</p>
+                <p className="w-title mt-4 text-[1.35rem]">{t('Имтиҳонни биринчи уринишда топширинг', 'Сдайте экзамен с первой попытки')}</p>
+                <p className="mt-1 text-sm opacity-85">{t('1300+ савол · 44 мавзу · 14 марказ', '1300+ вопросов · 44 темы · 14 центров')}</p>
               </div>
             </div>
             <h1 className="w-title text-[1.875rem] text-foreground mb-1">
-              {mode === 'login' ? 'Тизимга кириш' : mode === 'reset' ? 'Паролни тиклаш' : 'Рўйхатдан ўтиш'}
+              {mode === 'login' ? t('Тизимга кириш', 'Вход в систему') : mode === 'reset' ? t('Паролни тиклаш', 'Восстановление пароля') : t('Рўйхатдан ўтиш', 'Регистрация')}
             </h1>
-            <p className="text-muted-foreground">Логин ва паролингизни киритинг</p>
+            <p className="text-muted-foreground">{t('Логин ва паролингизни киритинг', 'Введите логин и пароль')}</p>
           </div>
 
           {deviceVerification?.verified ? (
@@ -783,7 +786,7 @@ const AuthPage = () => {
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!password) {
-                  toast({ title: 'Хатолик', description: 'Паролни киритинг', variant: 'destructive' });
+                  toast({ title: t('Хатолик', 'Ошибка'), description: t('Паролни киритинг', 'Введите пароль'), variant: 'destructive' });
                   return;
                 }
                 setIsLoading(true);
@@ -801,10 +804,10 @@ const AuthPage = () => {
             >
               <div className="flex items-center gap-2 text-green-600 text-sm justify-center">
                 <CheckCircle2 className="h-4 w-4" />
-                Телефон рақами тасдиқланди
+                {t('Телефон рақами тасдиқланди', 'Номер телефона подтверждён')}
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Паролингизни киритинг</label>
+                <label className="text-sm font-medium text-foreground">{t('Паролингизни киритинг', 'Введите пароль')}</label>
                 <PasswordInput
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -814,37 +817,36 @@ const AuthPage = () => {
                 />
               </div>
               <Button type="submit" className="cta-primary w-full h-12 text-lg font-bold rounded-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Кириш'}
+                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : t('Кириш', 'Вход')}
               </Button>
             </form>
           ) : deviceVerification ? (
             <div className="space-y-4 text-center">
               <p className="text-foreground">
-                Бу ҳисоб бошқа қурилмада очиқ. Шу қурилмадан кириш учун телефон рақамингизни Telegram орқали
-                тасдиқланг — фақат ҳақиқий эгаси буни қила олади:
+                {t('Бу ҳисоб бошқа қурилмада очиқ. Шу қурилмадан кириш учун телефон рақамингизни Telegram орқали тасдиқланг — фақат ҳақиқий эгаси буни қила олади:', 'Этот аккаунт открыт на другом устройстве. Чтобы войти с этого, подтвердите номер телефона через Telegram — это может сделать только настоящий владелец:')}
               </p>
               <Button asChild className="cta-primary w-full h-12 text-lg font-bold rounded-full">
                 <a href={deviceVerification.botUrl} target="_blank" rel="noreferrer">
                   <Send className="mr-2 h-5 w-5" />
-                  Telegram-ни очиш
+                  {t('Telegram-ни очиш', 'Открыть Telegram')}
                 </a>
               </Button>
               <div className="flex items-center justify-center gap-2 text-muted-foreground text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Тасдиқлаш кутилмоқда... Telegram-да "Сайтга қайтиш" тугмасини босинг — эски вкладкага қайтманг!
+                {t('Тасдиқлаш кутилмоқда... Telegram-да "Сайтга қайтиш" тугмасини босинг — эски вкладкага қайтманг!', 'Ждём подтверждения... В Telegram нажмите кнопку «Сайтга қайтиш» — не возвращайтесь на старую вкладку!')}
               </div>
               <button
                 type="button"
                 className="w-full text-sm text-muted-foreground underline"
                 onClick={resetDeviceVerification}
               >
-                Ортга
+                {t('Ортга', 'Назад')}
               </button>
             </div>
           ) : mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4" autoComplete="off">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Логин</label>
+                <label className="text-sm font-medium text-foreground">{t('Логин', 'Логин')}</label>
                 <Input
                   value={login}
                   onChange={(e) => setLogin(e.target.value)}
@@ -854,7 +856,7 @@ const AuthPage = () => {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Парол</label>
+                <label className="text-sm font-medium text-foreground">{t('Парол', 'Пароль')}</label>
                 <PasswordInput
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -864,7 +866,7 @@ const AuthPage = () => {
                 />
               </div>
               <Button type="submit" className="cta-primary w-full h-12 text-lg font-bold rounded-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Кириш'}
+                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : t('Кириш', 'Вход')}
               </Button>
               <button
                 type="button"
@@ -874,7 +876,7 @@ const AuthPage = () => {
                   resetResetFlow();
                 }}
               >
-                Паролни унутдингизми?
+                {t('Паролни унутдингизми?', 'Забыли пароль?')}
               </button>
               <button
                 type="button"
@@ -884,17 +886,16 @@ const AuthPage = () => {
                   resetRegisterFlow();
                 }}
               >
-                Аккаунтингиз йўқми? Рўйхатдан ўтинг
+                {t('Аккаунтингиз йўқми? Рўйхатдан ўтинг', 'Нет аккаунта? Зарегистрируйтесь')}
               </button>
             </form>
           ) : mode === 'reset' && resetStep === 'phone' ? (
             <form onSubmit={handleStartReset} className="space-y-4" autoComplete="off">
               <p className="text-sm text-muted-foreground text-center">
-                Рўйхатдан ўтишда кўрсатган телефон рақамингизни киритинг — логинингизни эслаб қолиш шарт эмас,
-                бот ўзи топади.
+                {t('Рўйхатдан ўтишда кўрсатган телефон рақамингизни киритинг — логинингизни эслаб қолиш шарт эмас, бот ўзи топади.', 'Введите номер телефона, указанный при регистрации, — логин помнить не нужно, бот найдёт его сам.')}
               </p>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Телефон рақамингиз</label>
+                <label className="text-sm font-medium text-foreground">{t('Телефон рақамингиз', 'Ваш номер телефона')}</label>
                 <Input
                   type="tel"
                   inputMode="numeric"
@@ -908,48 +909,48 @@ const AuthPage = () => {
                 />
               </div>
               <Button type="submit" className="cta-primary w-full h-12 text-lg font-bold rounded-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Давом этиш'}
+                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : t('Давом этиш', 'Продолжить')}
               </Button>
               <button
                 type="button"
                 className="w-full text-sm text-muted-foreground underline"
                 onClick={() => setMode('login')}
               >
-                Ортга
+                {t('Ортга', 'Назад')}
               </button>
             </form>
           ) : mode === 'reset' && resetStep === 'verify' ? (
             <div className="space-y-4 text-center">
               <p className="text-foreground">
-                Telegram орқали рақамингизни тасдиқланг. Агар бот очилмаган бўлса — тугмани босинг:
+                {t('Telegram орқали рақамингизни тасдиқланг. Агар бот очилмаган бўлса — тугмани босинг:', 'Подтвердите номер через Telegram. Если бот не открылся — нажмите кнопку:')}
               </p>
               <Button asChild className="cta-primary w-full h-12 text-lg font-bold rounded-full">
                 <a href={botUrl ?? '#'} target="_blank" rel="noreferrer">
                   <Send className="mr-2 h-5 w-5" />
-                  Telegram-ни очиш
+                  {t('Telegram-ни очиш', 'Открыть Telegram')}
                 </a>
               </Button>
               <div className="flex items-center justify-center gap-2 text-muted-foreground text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Тасдиқлаш кутилмоқда... Telegram-да "Сайтга қайтиш" тугмасини босинг — эски вкладкага қайтманг!
+                {t('Тасдиқлаш кутилмоқда... Telegram-да "Сайтга қайтиш" тугмасини босинг — эски вкладкага қайтманг!', 'Ждём подтверждения... В Telegram нажмите кнопку «Сайтга қайтиш» — не возвращайтесь на старую вкладку!')}
               </div>
               <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={resetResetFlow}>
-                Ортга
+                {t('Ортга', 'Назад')}
               </button>
             </div>
           ) : mode === 'reset' && resetStep === 'password' ? (
             <form onSubmit={handleResetPassword} className="space-y-4" autoComplete="off">
               <div className="flex items-center gap-2 text-green-600 text-sm justify-center">
                 <CheckCircle2 className="h-4 w-4" />
-                Телефон рақами тасдиқланди
+                {t('Телефон рақами тасдиқланди', 'Номер телефона подтверждён')}
               </div>
               {login && (
                 <p className="text-center text-foreground">
-                  Логинингиз: <span className="font-semibold">{login}</span>
+                  {t('Логинингиз:', 'Ваш логин:')} <span className="font-semibold">{login}</span>
                 </p>
               )}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Янги парол (камида 6 белги)</label>
+                <label className="text-sm font-medium text-foreground">{t('Янги парол (камида 6 белги)', 'Новый пароль (не короче 6 символов)')}</label>
                 <PasswordInput
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -959,7 +960,7 @@ const AuthPage = () => {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Янги паролни такрорланг</label>
+                <label className="text-sm font-medium text-foreground">{t('Янги паролни такрорланг', 'Повторите новый пароль')}</label>
                 <PasswordInput
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -969,13 +970,13 @@ const AuthPage = () => {
                 />
               </div>
               <Button type="submit" className="cta-primary w-full h-12 text-lg font-bold rounded-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Паролни ўзгартириш'}
+                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : t('Паролни ўзгартириш', 'Изменить пароль')}
               </Button>
             </form>
           ) : registerStep === 'phone' ? (
             <form onSubmit={handleStartVerification} className="space-y-4" autoComplete="off">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Телефон рақамингиз</label>
+                <label className="text-sm font-medium text-foreground">{t('Телефон рақамингиз', 'Ваш номер телефона')}</label>
                 <Input
                   type="tel"
                   inputMode="numeric"
@@ -989,43 +990,43 @@ const AuthPage = () => {
                 />
               </div>
               <Button type="submit" className="cta-primary w-full h-12 text-lg font-bold rounded-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Давом этиш'}
+                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : t('Давом этиш', 'Продолжить')}
               </Button>
               <button
                 type="button"
                 className="w-full text-sm text-muted-foreground underline"
                 onClick={() => setMode('login')}
               >
-                Аккаунтингиз бор? Киринг
+                {t('Аккаунтингиз бор? Киринг', 'Уже есть аккаунт? Войдите')}
               </button>
             </form>
           ) : registerStep === 'verify' ? (
             <div className="space-y-4 text-center">
               <p className="text-foreground">
-                Telegram орқали рақамингизни тасдиқланг. Агар бот очилмаган бўлса — тугмани босинг:
+                {t('Telegram орқали рақамингизни тасдиқланг. Агар бот очилмаган бўлса — тугмани босинг:', 'Подтвердите номер через Telegram. Если бот не открылся — нажмите кнопку:')}
               </p>
               <Button asChild className="cta-primary w-full h-12 text-lg font-bold rounded-full">
                 <a href={botUrl ?? '#'} target="_blank" rel="noreferrer">
                   <Send className="mr-2 h-5 w-5" />
-                  Telegram-ни очиш
+                  {t('Telegram-ни очиш', 'Открыть Telegram')}
                 </a>
               </Button>
               <div className="flex items-center justify-center gap-2 text-muted-foreground text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Тасдиқлаш кутилмоқда... Telegram-да "Сайтга қайтиш" тугмасини босинг — эски вкладкага қайтманг!
+                {t('Тасдиқлаш кутилмоқда... Telegram-да "Сайтга қайтиш" тугмасини босинг — эски вкладкага қайтманг!', 'Ждём подтверждения... В Telegram нажмите кнопку «Сайтга қайтиш» — не возвращайтесь на старую вкладку!')}
               </div>
               <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={resetRegisterFlow}>
-                Ортга
+                {t('Ортга', 'Назад')}
               </button>
             </div>
           ) : (
             <form onSubmit={handleRegister} className="space-y-4" autoComplete="off">
               <div className="flex items-center gap-2 text-green-600 text-sm justify-center">
                 <CheckCircle2 className="h-4 w-4" />
-                Телефон рақами тасдиқланди
+                {t('Телефон рақами тасдиқланди', 'Номер телефона подтверждён')}
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Логин ўйлаб топинг</label>
+                <label className="text-sm font-medium text-foreground">{t('Логин ўйлаб топинг', 'Придумайте логин')}</label>
                 <Input
                   value={login}
                   onChange={(e) => setLogin(e.target.value)}
@@ -1035,7 +1036,7 @@ const AuthPage = () => {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Парол (камида 6 белги)</label>
+                <label className="text-sm font-medium text-foreground">{t('Парол (камида 6 белги)', 'Пароль (не короче 6 символов)')}</label>
                 <PasswordInput
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -1045,7 +1046,7 @@ const AuthPage = () => {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Паролни такрорланг</label>
+                <label className="text-sm font-medium text-foreground">{t('Паролни такрорланг', 'Повторите пароль')}</label>
                 <PasswordInput
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -1055,7 +1056,7 @@ const AuthPage = () => {
                 />
               </div>
               <Button type="submit" className="cta-primary w-full h-12 text-lg font-bold rounded-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Рўйхатдан ўтиш'}
+                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : t('Рўйхатдан ўтиш', 'Регистрация')}
               </Button>
             </form>
           )}

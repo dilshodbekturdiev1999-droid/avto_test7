@@ -238,7 +238,7 @@ const TestPage = () => {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-              {t('Xatolar ustida ishlash', 'Работа над ошибками')}
+              {t('Хатолар устида ишлаш', 'Работа над ошибками')}
             </span>
             <span className="shrink-0 text-sm text-muted-foreground">
               {t('Қолди', 'Осталось')}: {remaining}/{mistakeInitialCount}

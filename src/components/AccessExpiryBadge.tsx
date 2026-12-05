@@ -4,13 +4,9 @@ import { useAccessInfo, useFullAccess } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { TariffCheckoutDialog } from '@/components/TariffCheckoutDialog';
 import { useT } from '@/hooks/useT';
-import { getTestLang } from '@/lib/testLang';
+import { tariffLabel as tariffName } from '@/lib/tariffs';
 
-const TARIFF_LABELS: Record<string, string> = {
-  standard: 'Стандарт',
-  pro: 'Про',
-  max: 'Макс',
-};
+type T = (uz: string, ru: string) => string;
 
 // Supabase timestamps are UTC -- always format with an explicit timeZone so
 // students see Tashkent time (UTC+5), not the server's raw UTC hour.
@@ -23,16 +19,16 @@ const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 });
 
-function formatRemaining(ms: number, isRu: boolean): string {
-  if (ms <= 0) return isRu ? 'истёк' : 'муддати тугади';
+function formatRemaining(ms: number, t: T): string {
+  if (ms <= 0) return t('муддати тугади', 'истёк');
   const totalMinutes = Math.floor(ms / 60000);
   const days = Math.floor(totalMinutes / (24 * 60));
   const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
   const minutes = totalMinutes % 60;
   const parts: string[] = [];
-  if (days > 0) parts.push(isRu ? `${days} дн` : `${days} кун`);
-  if (hours > 0 || days > 0) parts.push(isRu ? `${hours} ч` : `${hours} соат`);
-  parts.push(isRu ? `${minutes} мин` : `${minutes} дақиқа`);
+  if (days > 0) parts.push(t(`${days} кун`, `${days} дн`));
+  if (hours > 0 || days > 0) parts.push(t(`${hours} соат`, `${hours} ч`));
+  parts.push(t(`${minutes} дақиқа`, `${minutes} мин`));
   return parts.join(' ');
 }
 
@@ -42,7 +38,6 @@ export function AccessExpiryBadge({ className = '' }: { className?: string }) {
   const { tariff, expiresAt, trialExpiresAt } = useAccessInfo();
   const [now, setNow] = useState(() => Date.now());
   const t = useT();
-  const isRu = getTestLang() === 'ru';
 
   const trackedAt = fullAccess ? expiresAt : trialExpiresAt;
 
@@ -67,7 +62,7 @@ export function AccessExpiryBadge({ className = '' }: { className?: string }) {
         <span className="text-foreground">
           {t('Синов муддати', 'Пробный период')}
           {' · '}
-          <span className="font-bold text-destructive tabular-nums">{formatRemaining(remainingMs, isRu)}</span>
+          <span className="font-bold text-destructive tabular-nums">{formatRemaining(remainingMs, t)}</span>
         </span>
         <TariffCheckoutDialog
           trigger={
@@ -80,17 +75,17 @@ export function AccessExpiryBadge({ className = '' }: { className?: string }) {
     );
   }
 
-  const tariffLabel = tariff ? (TARIFF_LABELS[tariff] ?? tariff) : null;
+  const tariffLabel = tariff ? tariffName(tariff, t) : null;
 
   return (
     <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs sm:text-sm text-muted-foreground ${className}`}>
       <Clock className="w-3.5 h-3.5 shrink-0" />
       <span>
-        {tariffLabel ? `Тариф ${tariffLabel} — ` : ''}
-        {isRu ? `до ${dateFormatter.format(targetMs)}` : `${dateFormatter.format(targetMs)} гача`}
+        {tariffLabel ? `${t('Тариф', 'Тариф')} ${tariffLabel} — ` : ''}
+        {t(`${dateFormatter.format(targetMs)} гача`, `до ${dateFormatter.format(targetMs)}`)}
         {' · '}
         <span className={remainingMs <= 24 * 60 * 60 * 1000 ? 'font-semibold text-destructive' : 'font-semibold text-foreground'}>
-          {formatRemaining(remainingMs, isRu)}
+          {formatRemaining(remainingMs, t)}
         </span>
       </span>
       <TariffCheckoutDialog

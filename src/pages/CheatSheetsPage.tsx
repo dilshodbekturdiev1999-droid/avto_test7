@@ -6,7 +6,7 @@ import { useTestLang } from '@/hooks/useTestLang';
 import { SaveButton } from '@/features/study/SaveButton';
 import { SheetIconBadge } from '@/features/cheatsheets/SheetIconBadge';
 import { CHEAT_SHEETS, CHEAT_SHEETS_HEADING, getCheatSheet } from '@/features/cheatsheets/cheatsheets';
-import { SHEET_RU, UNIT_RU, VALUE_RU } from '@/features/cheatsheets/ru';
+import { sheetText, sheetUnit, sheetValue } from '@/features/cheatsheets/sheetText';
 
 /** List of cheat sheets, or one sheet when the URL has an id. */
 const CheatSheetsPage = () => {
@@ -15,9 +15,9 @@ const CheatSheetsPage = () => {
   const t = useT();
   const [lang] = useTestLang();
   const sheet = getCheatSheet(sheetId);
-  const tr = (s: string) => (lang === 'ru' ? SHEET_RU[s] ?? s : s);
-  const unit = (s: string) => (lang === 'ru' ? UNIT_RU[s] ?? s : s);
-  const value = (s: string) => (lang === 'ru' ? VALUE_RU[s] ?? s : s);
+  const tr = (s: string) => sheetText(s, lang);
+  const unit = (s: string) => sheetUnit(s, lang);
+  const value = (s: string) => sheetValue(s, lang);
 
   if (sheetId && sheet) {
     return (
@@ -53,7 +53,7 @@ const CheatSheetsPage = () => {
   }
 
   return (
-    <PageShell title="Shpargalkalar" icon={<NotebookText className="h-5 w-5" />}>
+    <PageShell title={t('Шпаргалкалар', 'Шпаргалки')} icon={<NotebookText className="h-5 w-5" />}>
       <p className="mb-4 text-sm text-muted-foreground">{tr(CHEAT_SHEETS_HEADING)}</p>
       {sheetId && !sheet && (
         <p className="mb-3 text-sm text-destructive">{t('Шпаргалка топилмади', 'Шпаргалка не найдена')}</p>

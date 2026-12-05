@@ -31,7 +31,7 @@ const MistakesPage = () => {
   }
 
   return (
-    <PageShell title={t('Mening Xatolarim', 'Мои ошибки')} icon={<ClipboardX className="h-5 w-5" />}>
+    <PageShell title={t('Менинг хатоларим', 'Мои ошибки')} icon={<ClipboardX className="h-5 w-5" />}>
       {loading ? (
         <p className="py-10 text-center text-muted-foreground">{t('Юкланмоқда...', 'Загрузка...')}</p>
       ) : entries.length === 0 ? (
@@ -135,7 +135,7 @@ function MistakesPractice({ queue, onExit }: { queue: IndexedQuestion[]; onExit:
           <Button variant="ghost" size="icon" onClick={onExit} aria-label={t('Орқага', 'Назад')}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{t('Mening Xatolarim', 'Мои ошибки')}</span>
+          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{t('Менинг хатоларим', 'Мои ошибки')}</span>
           <span className="shrink-0 text-sm text-muted-foreground">
             {index + 1}/{total}
           </span>

@@ -14,7 +14,7 @@ import { useFullAccess } from '@/hooks/useAuth';
 import { cn, isAnswerCorrect } from '@/lib/utils';
 import { getBundledAllQuestions, trialAllowedLessonIds, type IndexedQuestion } from '@/lib/offlineContent';
 import { safeStorage } from '@/lib/safeStorage';
-import type { TestLang } from '@/lib/testLang';
+import { contentLang, type TestLang } from '@/lib/testLang';
 import { recordAnswer } from '@/features/study/studyState';
 import { SaveButton } from '@/features/study/SaveButton';
 import { celebrate } from '@/features/celebrate/celebrate';
@@ -41,7 +41,7 @@ function loadSession(lang: TestLang): Session | null {
     const raw = safeStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as Session;
-    if (s.lang !== lang || !Array.isArray(s.ids) || s.ids.length === 0) return null;
+    if (contentLang(s.lang) !== contentLang(lang) || !Array.isArray(s.ids) || s.ids.length === 0) return null;
     return s;
   } catch {
     return null;
@@ -166,7 +166,7 @@ const AllQuestionsPage = () => {
   };
 
   // 1200+ is paid-only (not on the 7-day trial).
-  if (!fullAccess) return <LockedFeature title="1200+ savollar" />;
+  if (!fullAccess) return <LockedFeature title={t('1200+ саволлар', '1200+ вопросов')} />;
 
   if (entries === null) {
     return (
@@ -193,7 +193,7 @@ const AllQuestionsPage = () => {
         value={pct}
         title={`${correct} / ${answered} ${t('тўғри', 'верно')}`}
         actions={[
-          ...(wrong > 0 ? [{ label: 'Mening Xatolarim', onClick: () => navigate('/mistakes') }] : []),
+          ...(wrong > 0 ? [{ label: t('Менинг хатоларим', 'Мои ошибки'), onClick: () => navigate('/mistakes') }] : []),
           { label: t('Яна бошлаш', 'Начать заново'), onClick: () => { setSession(null); setFinished(false); }, kind: wrong > 0 ? ('secondary' as const) : ('primary' as const) },
           { label: t('Бош саҳифа', 'На главную'), onClick: () => navigate('/'), kind: 'link' as const },
         ]}
@@ -204,7 +204,7 @@ const AllQuestionsPage = () => {
   // ---- start screen ----
   if (!session) {
     return (
-      <PageShell title="1200+ savollar" icon={<Layers className="h-5 w-5" />}>
+      <PageShell title={t('1200+ саволлар', '1200+ вопросов')} icon={<Layers className="h-5 w-5" />}>
         <div className="mb-4 rounded-2xl border border-border bg-card p-5">
           <p className="text-3xl font-bold text-foreground">{entries.length}</p>
           <p className="text-sm text-muted-foreground">

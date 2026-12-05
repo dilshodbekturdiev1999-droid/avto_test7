@@ -21,6 +21,7 @@ function useContinueTarget(): { to: string; label: string | null } {
   const { data: allTopics } = useAllTopics();
   const fullAccess = useFullAccess();
   const { trialExpiresAt } = useAccessInfo();
+  const t = useT();
   useProgressVersion();
   if (!lessons || !allTopics) return { to: '/lessons', label: null };
   const active = getActiveTopic();
@@ -31,7 +32,7 @@ function useContinueTarget(): { to: string; label: string | null } {
     if (!(fullAccess || !trialExpired)) continue;
     const topics = allTopics.filter((tp) => tp.lesson_id === lessons[i].id).sort((a, b) => a.order_index - b.order_index);
     const next = topics.find((tp) => !getTopicProgress(tp.id)?.completed && isTopicUnlocked(tp.id, allTopics, lessons));
-    if (next) return { to: `/lesson/${lessons[i].id}`, label: `${i + 1}-дарс · ${next.title_uz_cyr}` };
+    if (next) return { to: `/lesson/${lessons[i].id}`, label: `${t(`${i + 1}-дарс`, `Урок ${i + 1}`)} · ${next.title_uz_cyr}` };
   }
   return { to: '/lessons', label: null };
 }

@@ -1,6 +1,8 @@
 import { useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
+import { tr } from '@/hooks/useT';
+import { getTestLang } from '@/lib/testLang';
 import { invokeFunction } from '@/integrations/supabase/functionsClient';
 import { getDeviceId } from '@/lib/deviceId';
 import { hydrateProgressFromServer, resetProgress } from '@/lib/progress';
@@ -128,7 +130,7 @@ export function useAuth() {
   const logOut = useCallback((message: string) => {
     clearSession();
     toast({
-      title: 'Сессия тугади',
+      title: tr(getTestLang(), 'Сессия тугади', 'Сессия завершена'),
       description: message,
       variant: 'destructive',
     });
@@ -149,11 +151,11 @@ export function useAuth() {
     if (error === 'network_error') return; // transient: don't log out
 
     if (error === 'device_revoked') {
-      logOut('Сизнинг ҳисобингиздан бошқа қурилмада кирилди');
+      logOut(tr(getTestLang(), 'Сизнинг ҳисобингиздан бошқа қурилмада кирилди', 'В ваш аккаунт вошли с другого устройства'));
       return;
     }
     if (error === 'access_revoked' || error === 'invalid_session') {
-      logOut('Сизнинг рухсатингиз бекор қилинди');
+      logOut(tr(getTestLang(), 'Сизнинг рухсатингиз бекор қилинди', 'Ваш доступ отменён'));
       return;
     }
 

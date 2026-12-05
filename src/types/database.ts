@@ -61,7 +61,10 @@ export interface QuestionWithAnswers extends Question {
 export interface TrafficSign {
   id: string;
   number: string;
+  /** Category key: the Latin name as stored (used for grouping/order and the Russian lookup). */
   category: string;
+  /** Category name in the student's letters (Cyrillic in 'uz'). */
+  category_label?: string;
   title: string;
   description: string;
   image_path: string | null;

@@ -1,14 +1,11 @@
 import { Clock, MapPin, Navigation, Phone, Send } from 'lucide-react';
 import { PageShell } from '@/components/PageShell';
 import { useT } from '@/hooks/useT';
-import { useTestLang } from '@/hooks/useTestLang';
 import { BRANCHES, branchGoogleUrl } from '@/features/centers/branches';
 
 // «Бизнинг филиаллар»: our own branches with map buttons and hours.
 const BranchesPage = () => {
   const t = useT();
-  const [lang] = useTestLang();
-  const ru = lang === 'ru';
   return (
     <PageShell title={t('Филиалларимиз', 'Наши филиалы')}>
       <p className="mb-4 px-1 text-[15px]" style={{ color: 'var(--sa-muted)' }}>
@@ -21,11 +18,11 @@ const BranchesPage = () => {
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ background: 'var(--sa-blue-soft)', color: 'var(--sa-blue)' }}>
                 <MapPin className="h-5 w-5" />
               </span>
-              <h2 className="sa-disp text-xl font-bold leading-tight">{ru ? b.nameRu : b.name}</h2>
+              <h2 className="sa-disp text-xl font-bold leading-tight">{t(b.name, b.nameRu)}</h2>
             </div>
             <p className="flex gap-2.5 text-[15px]">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--sa-muted)' }} />
-              {ru ? b.addressRu : b.address}
+              {t(b.address, b.addressRu)}
             </p>
             {b.hours && (
               <p className="flex gap-2.5 text-[15px]">

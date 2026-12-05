@@ -1,6 +1,7 @@
 // The 14 official exam centers (imtihon markazlari), transcribed by hand from the
 // screenshots of the official bot the owner sent (2026-11-16). Addresses are the
-// official ones and stay in Latin. Map links are built from the coordinates in
+// official ones, kept here in Uzbek Cyrillic (converted once from the Latin
+// originals and checked by hand); t() shows them in Latin for «O‘zbekcha (lotin)». Map links are built from the coordinates in
 // the Google links of those screenshots.
 
 export interface ExamCenter {
@@ -23,10 +24,10 @@ const COMMON_EMAIL = 'info@yim.uz';
 export const EXAM_CENTERS: ExamCenter[] = [
   {
     id: 'toshkent-shahri',
-    name: 'Toshkent shahri',
+    name: 'Тошкент шаҳри',
     nameRu: 'город Ташкент',
-    address: '100012, Toshkent sh., Yangihayot tumani, Fayzli MFY, 87-uy',
-    transport: 'Avtobus: 40, 58, 62, 66, 105, 126, 143; Metro: Turon bekati',
+    address: '100012, Тошкент ш., Янгиҳаёт тумани, Файзли МФЙ, 87-уй',
+    transport: 'Автобус: 40, 58, 62, 66, 105, 126, 143; Метро: Турон бекати',
     transportRu: 'Автобус: 40, 58, 62, 66, 105, 126, 143; Метро: станция Turon',
     phones: ['+998 55 513 20 02', COMMON_PHONE],
     email: COMMON_EMAIL,
@@ -35,9 +36,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'toshkent-viloyati',
-    name: 'Toshkent viloyati',
+    name: 'Тошкент вилояти',
     nameRu: 'Ташкентская область',
-    address: 'Toshkent viloyati, Ohangaron tumani, Ubayd MFY hududida',
+    address: 'Тошкент вилояти, Оҳангарон тумани, Убайд МФЙ ҳудудида',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 40.93416,
@@ -45,10 +46,10 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'fargona-viloyati',
-    name: "Farg'ona viloyati",
+    name: 'Фарғона вилояти',
     nameRu: 'Ферганская область',
-    address: "Farg'ona shahri, O'rtashura MFY, Vodiy ko'chasi, 60A",
-    transport: 'Avtobus: 6-A, 6-B',
+    address: 'Фарғона шаҳри, Ўрташура МФЙ, Водий кўчаси, 60А',
+    transport: 'Автобус: 6-А, 6-Б',
     transportRu: 'Автобус: 6-А, 6-Б',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
@@ -57,9 +58,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'andijon-viloyati',
-    name: 'Andijon viloyati',
+    name: 'Андижон вилояти',
     nameRu: 'Андижанская область',
-    address: "Andijon tumani, Toshloq MFY, Toshloq ko'chasi, 553-uy",
+    address: 'Андижон тумани, Тошлоқ МФЙ, Тошлоқ кўчаси, 553-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 40.715834,
@@ -67,9 +68,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'sirdaryo-viloyati',
-    name: 'Sirdaryo viloyati',
+    name: 'Сирдарё вилояти',
     nameRu: 'Сырдарьинская область',
-    address: 'Sirdaryo viloyati, Sayxunobod tumani, Baxmalsoy MFY',
+    address: 'Сирдарё вилояти, Сайхунобод тумани, Бахмалсой МФЙ',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 40.617398,
@@ -77,9 +78,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'jizzax-viloyati',
-    name: 'Jizzax viloyati',
+    name: 'Жиззах вилояти',
     nameRu: 'Джизакская область',
-    address: 'Jizzax viloyati, Sharof Rashidov tumani',
+    address: 'Жиззах вилояти, Шароф Рашидов тумани',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 40.21134,
@@ -87,9 +88,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'namangan-viloyati',
-    name: 'Namangan viloyati',
+    name: 'Наманган вилояти',
     nameRu: 'Наманганская область',
-    address: "Namangan shahri, Yuksalish MFY, Nurobod-7 ko'chasi, 31-uy",
+    address: 'Наманган шаҳри, Юксалиш МФЙ, Нуробод-7 кўчаси, 31-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 41.032183,
@@ -97,9 +98,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'qashqadaryo-viloyati',
-    name: 'Qashqadaryo viloyati',
+    name: 'Қашқадарё вилояти',
     nameRu: 'Кашкадарьинская область',
-    address: "Qarshi shahri, Qavali MFY, Janubiy sanoat zonasi, 115-uy",
+    address: 'Қарши шаҳри, Қавали МФЙ, Жанубий саноат зонаси, 115-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 38.798938,
@@ -107,9 +108,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'samarqand-viloyati',
-    name: 'Samarqand viloyati',
+    name: 'Самарқанд вилояти',
     nameRu: 'Самаркандская область',
-    address: "Pastdarg'om tumani, Kamolot MFY, Kamolot qishlog'i, 369-uy",
+    address: 'Пастдарғом тумани, Камолот МФЙ, Камолот қишлоғи, 369-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 39.667623,
@@ -117,9 +118,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'buxoro-viloyati',
-    name: 'Buxoro viloyati',
+    name: 'Бухоро вилояти',
     nameRu: 'Бухарская область',
-    address: "Buxoro tumani, Istiqbol MFY, Kobdun ko'chasi, 189-uy",
+    address: 'Бухоро тумани, Истиқбол МФЙ, Кобдун кўчаси, 189-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 39.841361,
@@ -127,9 +128,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'navoiy-viloyati',
-    name: 'Navoiy viloyati',
+    name: 'Навоий вилояти',
     nameRu: 'Навоийская область',
-    address: "Karmana tumani, Yangi ariq ko'chasi, 712-uy",
+    address: 'Кармана тумани, Янги ариқ кўчаси, 712-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 40.066251,
@@ -137,9 +138,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'qoraqalpogiston',
-    name: "Qoraqalpog'iston Respublikasi",
+    name: 'Қорақалпоғистон Республикаси',
     nameRu: 'Республика Каракалпакстан',
-    address: "Nukus shahri, Taxiatosh shoh ko'chasi, Naukan bog'i ko'chasi, 30-uy",
+    address: 'Нукус шаҳри, Тахиатош шоҳ кўчаси, Наукан боғи кўчаси, 30-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 42.411405,
@@ -147,9 +148,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'xorazm-viloyati',
-    name: 'Xorazm viloyati',
+    name: 'Хоразм вилояти',
     nameRu: 'Хорезмская область',
-    address: "Urganch tumani, Komiljon Otaniyozov MFY, Istiqlol ko'chasi, 27/1-uy",
+    address: 'Урганч тумани, Комилжон Отаниёзов МФЙ, Истиқлол кўчаси, 27/1-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 41.638021,
@@ -157,9 +158,9 @@ export const EXAM_CENTERS: ExamCenter[] = [
   },
   {
     id: 'surxondaryo-viloyati',
-    name: 'Surxondaryo viloyati',
+    name: 'Сурхондарё вилояти',
     nameRu: 'Сурхандарьинская область',
-    address: "Termiz shahri, Yangiobod MFY, Limonzor ko'chasi, 99-uy",
+    address: 'Термиз шаҳри, Янгиобод МФЙ, Лимонзор кўчаси, 99-уй',
     phones: [COMMON_PHONE],
     email: COMMON_EMAIL,
     lat: 37.280899,

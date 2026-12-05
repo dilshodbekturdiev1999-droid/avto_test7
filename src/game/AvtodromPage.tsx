@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { tr } from '@/hooks/useT';
+import { getTestLang } from '@/lib/testLang';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { isTouchDevice } from './engine/device';
@@ -43,7 +45,7 @@ export default function AvtodromPage() {
   }, []);
 
   // Avtodrom is paid-only (not on the 7-day trial).
-  if (!fullAccess) return <LockedFeature title="Автодром" />;
+  if (!fullAccess) return <LockedFeature title={tr(getTestLang(), 'Автодром', 'Автодром')} />;
 
   return createPortal(
     <div className="fixed inset-0 z-50 select-none overflow-hidden bg-[#f2f4f7]">

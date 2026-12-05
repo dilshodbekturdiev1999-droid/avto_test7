@@ -10,7 +10,7 @@ import { invokeFunction } from '@/integrations/supabase/functionsClient';
 import { getDeviceId } from '@/lib/deviceId';
 import { safeStorage } from '@/lib/safeStorage';
 import { TARIFF_IDS, type TariffId } from '@/lib/pendingTariff';
-import { TARIFF_DISPLAY } from '@/lib/tariffs';
+import { TARIFF_DISPLAY, tariffPeriod } from '@/lib/tariffs';
 import { cn } from '@/lib/utils';
 import { useT } from '@/hooks/useT';
 
@@ -83,7 +83,7 @@ const CheckoutPage = () => {
                     <Check className="w-2.5 h-2.5 text-primary-foreground" strokeWidth={3} />
                   </span>
                 )}
-                <p className="text-xs font-bold text-foreground">{display.name}</p>
+                <p className="text-xs font-bold text-foreground">{tariffPeriod(id, t)}</p>
                 <p className="text-sm font-black text-foreground tabular-nums mt-1">{display.priceSum.toLocaleString('ru-RU')}</p>
                 <p className="text-[11px] text-muted-foreground">{display.durationDays} {t('кун', 'дн.')}</p>
               </button>
@@ -103,7 +103,7 @@ const CheckoutPage = () => {
 
           <Button className="w-full rounded-full font-bold" disabled={submitting} onClick={handlePay}>
             {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-            {plan.priceSum.toLocaleString('ru-RU')} {t('сум тўлаш', 'сум оплатить')}
+            {plan.priceSum.toLocaleString('ru-RU')} {t('сўм тўлаш', 'сум оплатить')}
           </Button>
           <Button variant="ghost" className="w-full" disabled={submitting} onClick={() => navigate('/')}>
             {t('Бекор қилиш', 'Отмена')}

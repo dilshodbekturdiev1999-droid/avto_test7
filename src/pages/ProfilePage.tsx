@@ -3,8 +3,9 @@ import { Switch } from '@/components/ui/switch';
 import { TariffCheckoutDialog } from '@/components/TariffCheckoutDialog';
 import { useTheme } from '@/hooks/useTheme';
 import { useTestLang } from '@/hooks/useTestLang';
+import { LANG_OPTIONS } from '@/lib/langOptions';
+import { tariffLabel } from '@/lib/tariffs';
 import { clearSession, useAccessInfo } from '@/hooks/useAuth';
-const TARIFF_NAMES: Record<string, string> = { standard: 'Стандарт', pro: 'Про', max: 'Макс' };
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Check, X, UserPlus, Trophy } from 'lucide-react';
@@ -108,7 +109,7 @@ const ProfilePage = () => {
           </div>
           <div className="sa-group p-4 flex items-center gap-3.5">
             <div className="flex-1 min-w-0">
-              <b className="block">{access.tariff ? `${TARIFF_NAMES[access.tariff] ?? access.tariff} ${t('тарифи', 'тариф')}` : t('Синов даври', 'Пробный период')}</b>
+              <b className="block">{access.tariff ? `${tariffLabel(access.tariff, t)} ${t('тарифи', 'тариф')}` : t('Синов даври', 'Пробный период')}</b>
               {access.expiresAt && (
                 <span className="sa-num text-[13.5px]" style={{ color: 'var(--sa-muted)' }}>
                   {new Date(access.expiresAt).toLocaleDateString(testLang === 'ru' ? 'ru-RU' : 'uz-Cyrl-UZ', { day: 'numeric', month: 'long', year: 'numeric' })} {t('гача', 'до')} · {Math.max(0, Math.ceil((new Date(access.expiresAt).getTime() - Date.now()) / 86400000))} {t('кун', 'дн.')}
@@ -131,9 +132,9 @@ const ProfilePage = () => {
             <div className="sa-li">
               <SIcon name="global" variant="line" />
               <div className="tx"><b>{t('Тил', 'Язык')}</b></div>
-              <div className="sa-seg w-[150px]" style={{ padding: 2 }}>
-                {(['uz', 'ru'] as const).map((l) => (
-                  <button key={l} type="button" className={testLang === l ? 'on' : ''} style={{ padding: '5px 0' }} onClick={() => setTestLang(l)}>{l === 'uz' ? 'Ўзб' : 'Рус'}</button>
+              <div className="sa-seg w-[186px]" style={{ padding: 2 }}>
+                {LANG_OPTIONS.map((l) => (
+                  <button key={l.code} type="button" className={testLang === l.code ? 'on' : ''} style={{ padding: '5px 0' }} onClick={() => setTestLang(l.code)}>{l.short}</button>
                 ))}
               </div>
             </div>

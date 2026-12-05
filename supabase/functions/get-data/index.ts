@@ -1,6 +1,7 @@
 import { corsHeaders } from '../_shared/cors.ts'
 import { createDb } from '../_shared/db.ts'
 import { validateSession } from '../_shared/session.ts'
+import { toUzLatin } from '../_shared/uzScript.ts'
 
 const ALLOWED_ACTIONS = [
   'lessons', 'topics', 'all-topics', 'questions', 'questions-with-answers',
@@ -16,6 +17,12 @@ Deno.serve(async (req) => {
     const body = await req.json()
     const { action, lesson_id, topic_id, session_token, device_id, count, lang } = body
     const isRu = lang === 'ru'
+    // 'uzl' = Uzbek in Latin letters: the same Uzbek rows and ids, Latin text from the
+    // *_uz_lat columns (toUzLatin of the Cyrillic text if a row has none yet).
+    const isLat = lang === 'uzl'
+    const lat = (latText: string | null | undefined, cyr: string | null | undefined) => latText || toUzLatin(cyr ?? '')
+    // Lessons and signs were written in Latin; Cyrillic mode shows their Cyrillic columns.
+    const uzText = (latinOriginal: string | null, cyrColumn: string | null) => (isLat ? latinOriginal : cyrColumn || latinOriginal)
 
     if (!action || !ALLOWED_ACTIONS.includes(action)) {
       return new Response(
@@ -72,10 +79,10 @@ Deno.serve(async (req) => {
       case 'lessons': {
         const { data, error } = await extSupabase
           .from('lessons')
-          .select('id, title, title_ru, order_index')
+          .select('id, title, title_ru, title_uz_cyr, order_index')
           .order('order_index', { ascending: true })
         if (error) throw error
-        result = (data || []).map((l: any) => ({ ...l, title: isRu && l.title_ru ? l.title_ru : l.title }))
+        result = (data || []).map(({ title_uz_cyr, ...l }: any) => ({ ...l, title: isRu ? l.title_ru || l.title : uzText(l.title, title_uz_cyr) }))
         break
       }
 
@@ -88,7 +95,7 @@ Deno.serve(async (req) => {
         }
         const { data, error } = await extSupabase
           .from('topics')
-          .select('id, lesson_id, title_uz_cyr, title_ru, order_index, youtube_url')
+          .select('id, lesson_id, title_uz_cyr, title_uz_lat, title_ru, order_index, youtube_url')
           .eq('lesson_id', lesson_id)
           .order('order_index', { ascending: true })
         if (error) throw error
@@ -96,18 +103,18 @@ Deno.serve(async (req) => {
         // content -- an untranslated topic falling back to Uzbek text in an
         // otherwise-Russian list reads as broken/inconsistent, not helpful.
         const rows = isRu ? (data || []).filter((tp: any) => tp.title_ru) : (data || [])
-        result = rows.map((tp: any) => ({ ...tp, title_uz_cyr: isRu ? tp.title_ru : tp.title_uz_cyr }))
+        result = rows.map(({ title_uz_lat, ...tp }: any) => ({ ...tp, title_uz_cyr: isRu ? tp.title_ru : isLat ? lat(title_uz_lat, tp.title_uz_cyr) : tp.title_uz_cyr }))
         break
       }
 
       case 'all-topics': {
         const { data, error } = await extSupabase
           .from('topics')
-          .select('id, lesson_id, title_uz_cyr, title_ru, order_index, youtube_url')
+          .select('id, lesson_id, title_uz_cyr, title_uz_lat, title_ru, order_index, youtube_url')
           .order('order_index', { ascending: true })
         if (error) throw error
         const rows = isRu ? (data || []).filter((tp: any) => tp.title_ru) : (data || [])
-        result = rows.map((tp: any) => ({ ...tp, title_uz_cyr: isRu ? tp.title_ru : tp.title_uz_cyr }))
+        result = rows.map(({ title_uz_lat, ...tp }: any) => ({ ...tp, title_uz_cyr: isRu ? tp.title_ru : isLat ? lat(title_uz_lat, tp.title_uz_cyr) : tp.title_uz_cyr }))
         break
       }
 
@@ -120,7 +127,7 @@ Deno.serve(async (req) => {
         }
         let { data, error } = await extSupabase
           .from(isRu ? 'questions_ru' : 'questions')
-          .select(isRu ? 'id, topic_id, question_ru, image_path, order_index' : 'id, topic_id, question_uz_cyr, image_path, order_index')
+          .select(isRu ? 'id, topic_id, question_ru, image_path, order_index' : 'id, topic_id, question_uz_cyr, question_uz_lat, image_path, order_index')
           .eq('topic_id', topic_id)
           .order('order_index', { ascending: true })
         if (error) throw error
@@ -137,9 +144,9 @@ Deno.serve(async (req) => {
           if (fb.error) throw fb.error
           data = fb.data
         }
-        result = (data || []).map((q: any) => ({
+        result = (data || []).map(({ question_uz_lat, ...q }: any) => ({
           ...q,
-          question_uz_cyr: usedRu ? q.question_ru : q.question_uz_cyr,
+          question_uz_cyr: usedRu ? q.question_ru : isLat ? lat(question_uz_lat, q.question_uz_cyr) : q.question_uz_cyr,
           image_url: q.image_path ? `${usedRu ? storageBaseUrlRu : storageBaseUrl}/${q.image_path}` : null,
         }))
         break
@@ -154,7 +161,7 @@ Deno.serve(async (req) => {
         }
         let { data: questions, error: qErr } = await extSupabase
           .from(isRu ? 'questions_ru' : 'questions')
-          .select(isRu ? 'id, topic_id, question_ru, image_path, order_index' : 'id, topic_id, question_uz_cyr, image_path, order_index')
+          .select(isRu ? 'id, topic_id, question_ru, image_path, order_index' : 'id, topic_id, question_uz_cyr, question_uz_lat, image_path, order_index')
           .eq('topic_id', topic_id)
           .order('order_index', { ascending: true })
         if (qErr) throw qErr
@@ -175,17 +182,17 @@ Deno.serve(async (req) => {
         const qIds = questions.map((q: any) => q.id)
         const { data: answers, error: aErr } = await extSupabase
           .from(usedRu ? 'answers_ru' : 'answers')
-          .select(usedRu ? 'id, question_id, answer_ru, is_correct' : 'id, question_id, answer_uz_cyr, is_correct')
+          .select(usedRu ? 'id, question_id, answer_ru, is_correct' : 'id, question_id, answer_uz_cyr, answer_uz_lat, is_correct')
           .in('question_id', qIds)
         if (aErr) throw aErr
 
-        result = questions.map((q: any) => ({
+        result = questions.map(({ question_uz_lat, ...q }: any) => ({
           ...q,
-          question_uz_cyr: usedRu ? q.question_ru : q.question_uz_cyr,
+          question_uz_cyr: usedRu ? q.question_ru : isLat ? lat(question_uz_lat, q.question_uz_cyr) : q.question_uz_cyr,
           image_url: q.image_path ? `${usedRu ? storageBaseUrlRu : storageBaseUrl}/${q.image_path}` : null,
           answers: (answers || [])
             .filter((a: any) => a.question_id === q.id)
-            .map((a: any) => ({ ...a, answer_uz_cyr: usedRu ? a.answer_ru : a.answer_uz_cyr })),
+            .map(({ answer_uz_lat, ...a }: any) => ({ ...a, answer_uz_cyr: usedRu ? a.answer_ru : isLat ? lat(answer_uz_lat, a.answer_uz_cyr) : a.answer_uz_cyr })),
         }))
         break
       }
@@ -199,11 +206,11 @@ Deno.serve(async (req) => {
         }
         const { data, error } = await extSupabase
           .from('lessons')
-          .select('id, title, title_ru, order_index')
+          .select('id, title, title_ru, title_uz_cyr, order_index')
           .eq('id', lesson_id)
           .maybeSingle()
         if (error) throw error
-        result = data ? { ...data, title: isRu && data.title_ru ? data.title_ru : data.title } : data
+        result = data ? (({ title_uz_cyr, ...l }: any) => ({ ...l, title: isRu ? l.title_ru || l.title : uzText(l.title, title_uz_cyr) }))(data) : data
         break
       }
 
@@ -216,11 +223,14 @@ Deno.serve(async (req) => {
         }
         const { data, error } = await extSupabase
           .from('topics')
-          .select('id, lesson_id, title_uz_cyr, title_ru, order_index, youtube_url')
+          .select('id, lesson_id, title_uz_cyr, title_uz_lat, title_ru, order_index, youtube_url')
           .eq('id', topic_id)
           .maybeSingle()
         if (error) throw error
-        if (data) data.title_uz_cyr = isRu && data.title_ru ? data.title_ru : data.title_uz_cyr
+        if (data) {
+          data.title_uz_cyr = isRu && data.title_ru ? data.title_ru : isLat ? lat(data.title_uz_lat, data.title_uz_cyr) : data.title_uz_cyr
+          delete data.title_uz_lat
+        }
         result = data
         break
       }
@@ -229,13 +239,16 @@ Deno.serve(async (req) => {
         const signsBaseUrl = `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/foydali%20malumotlar`
         const { data, error } = await extSupabase
           .from('traffic_signs')
-          .select('id, number, category, title, title_ru, description, description_ru, image_path')
+          .select('id, number, category, title, title_ru, description, description_ru, image_path, title_uz_cyr, description_uz_cyr, category_uz_cyr')
           .order('order_index', { ascending: true })
         if (error) throw error
-        result = (data || []).map((s: any) => ({
+        result = (data || []).map(({ title_uz_cyr, description_uz_cyr, category_uz_cyr, ...s }: any) => ({
           ...s,
-          title: isRu && s.title_ru ? s.title_ru : s.title,
-          description: isRu && s.description_ru ? s.description_ru : s.description,
+          title: isRu && s.title_ru ? s.title_ru : isRu ? s.title : uzText(s.title, title_uz_cyr),
+          description: isRu && s.description_ru ? s.description_ru : isRu ? s.description : uzText(s.description, description_uz_cyr),
+          // category stays the key (Latin, as stored); the client shows category_label
+          // (and translates the key to Russian itself)
+          category_label: isRu ? s.category : uzText(s.category, category_uz_cyr),
           image_url: s.image_path ? `${signsBaseUrl}/${encodeURIComponent(s.image_path)}` : null,
         }))
         break
@@ -249,12 +262,24 @@ Deno.serve(async (req) => {
           { question_count: questionCount }
         )
         if (error) throw error
+        // Latin texts for the drawn questions (the random-pick function returns Cyrillic only)
+        const latQ = new Map<string, string>()
+        const latA = new Map<string, string>()
+        if (isLat && data?.length) {
+          const ids = data.map((q: any) => q.id)
+          const [{ data: lq }, { data: la }] = await Promise.all([
+            extSupabase.from('questions').select('id, question_uz_lat').in('id', ids),
+            extSupabase.from('answers').select('id, answer_uz_lat').in('question_id', ids),
+          ])
+          for (const r of lq || []) if (r.question_uz_lat) latQ.set(r.id, r.question_uz_lat)
+          for (const r of la || []) if (r.answer_uz_lat) latA.set(r.id, r.answer_uz_lat)
+        }
         result = (data || []).map((q: any) => ({
           ...q,
-          question_uz_cyr: isRu ? q.question_ru : q.question_uz_cyr,
+          question_uz_cyr: isRu ? q.question_ru : isLat ? lat(latQ.get(q.id), q.question_uz_cyr) : q.question_uz_cyr,
           image_url: q.image_path ? `${isRu ? storageBaseUrlRu : storageBaseUrl}/${q.image_path}` : null,
           answers: (Array.isArray(q.answers) ? q.answers : JSON.parse(q.answers || '[]'))
-            .map((a: any) => ({ ...a, answer_uz_cyr: isRu ? a.answer_ru : a.answer_uz_cyr })),
+            .map((a: any) => ({ ...a, answer_uz_cyr: isRu ? a.answer_ru : isLat ? lat(latA.get(a.id), a.answer_uz_cyr) : a.answer_uz_cyr })),
         }))
         break
       }

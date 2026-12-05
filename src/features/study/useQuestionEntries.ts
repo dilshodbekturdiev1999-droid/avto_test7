@@ -1,3 +1,4 @@
+import { useTestLang } from '@/hooks/useTestLang';
 import { useEffect, useState } from 'react';
 import { getBundledQuestionById, trialAllowedLessonIds, type IndexedQuestion } from '@/lib/offlineContent';
 import { useFullAccess } from '@/hooks/useAuth';
@@ -8,6 +9,7 @@ import { useFullAccess } from '@/hooks/useAuth';
  */
 export function useQuestionEntries(ids: string[]): { entries: IndexedQuestion[]; loading: boolean } {
   const fullAccess = useFullAccess();
+  const [lang] = useTestLang();
   const [entries, setEntries] = useState<IndexedQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const key = ids.join(',');
@@ -16,7 +18,7 @@ export function useQuestionEntries(ids: string[]): { entries: IndexedQuestion[];
     let cancelled = false;
     (async () => {
       const [found, allowed] = await Promise.all([
-        Promise.all(ids.map((id) => getBundledQuestionById(id))),
+        Promise.all(ids.map((id) => getBundledQuestionById(id, lang))),
         fullAccess ? Promise.resolve(null) : trialAllowedLessonIds(),
       ]);
       if (cancelled) return;
@@ -31,7 +33,7 @@ export function useQuestionEntries(ids: string[]): { entries: IndexedQuestion[];
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, fullAccess]);
+  }, [key, fullAccess, lang]);
 
   return { entries, loading };
 }

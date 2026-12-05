@@ -127,13 +127,13 @@ async function main() {
   await fs.mkdir(OUT_DATA, { recursive: true })
 
   const [lessons, topics, questionsUz, answersUz, questionsRu, answersRu, trafficSigns] = await Promise.all([
-    restSelect('lessons', 'select=id,title,title_ru,order_index&order=order_index.asc,id.asc'),
-    restSelect('topics', 'select=id,lesson_id,title_uz_cyr,title_ru,order_index,youtube_url&order=order_index.asc,id.asc'),
-    restSelect('questions', 'select=id,topic_id,question_uz_cyr,image_path,order_index&order=order_index.asc,id.asc'),
-    restSelect('answers', 'select=id,question_id,answer_uz_cyr,is_correct&order=id.asc'),
+    restSelect('lessons', 'select=id,title,title_ru,title_uz_cyr,order_index&order=order_index.asc,id.asc'),
+    restSelect('topics', 'select=id,lesson_id,title_uz_cyr,title_uz_lat,title_ru,order_index,youtube_url&order=order_index.asc,id.asc'),
+    restSelect('questions', 'select=id,topic_id,question_uz_cyr,question_uz_lat,image_path,order_index&order=order_index.asc,id.asc'),
+    restSelect('answers', 'select=id,question_id,answer_uz_cyr,answer_uz_lat,is_correct&order=id.asc'),
     restSelect('questions_ru', 'select=id,topic_id,question_ru,image_path,order_index&order=order_index.asc,id.asc'),
     restSelect('answers_ru', 'select=id,question_id,answer_ru,is_correct&order=id.asc'),
-    restSelect('traffic_signs', 'select=id,number,category,title,title_ru,description,description_ru,image_path,order_index&order=order_index.asc'),
+    restSelect('traffic_signs', 'select=id,number,category,title,title_ru,description,description_ru,title_uz_cyr,description_uz_cyr,category_uz_cyr,image_path,order_index&order=order_index.asc'),
   ])
 
   console.log(`lessons=${lessons.length} topics=${topics.length}`)
@@ -143,6 +143,13 @@ async function main() {
 
   await fs.writeFile(path.join(OUT_DATA, 'lessons.json'), JSON.stringify(lessons))
   await fs.writeFile(path.join(OUT_DATA, 'topics.json'), JSON.stringify(topics))
+  // Uzbek Latin ('uzl'): the same Uzbek questions and ids, so only the Latin texts are
+  // shipped, in their own file that the app loads only in Latin mode.
+  const latin = { q: {}, a: {} }
+  for (const q of questionsUz) { if (q.question_uz_lat) latin.q[q.id] = q.question_uz_lat; delete q.question_uz_lat }
+  for (const a of answersUz) { if (a.answer_uz_lat) latin.a[a.id] = a.answer_uz_lat; delete a.answer_uz_lat }
+  await fs.writeFile(path.join(OUT_DATA, 'questions_uzl.json'), JSON.stringify(latin))
+  console.log(`uzl: questions=${Object.keys(latin.q).length} answers=${Object.keys(latin.a).length}`)
   await fs.writeFile(path.join(OUT_DATA, 'questions_uz.json'), JSON.stringify(groupQuestions(questionsUz, answersUz)))
   await fs.writeFile(path.join(OUT_DATA, 'questions_ru.json'), JSON.stringify(groupQuestions(questionsRu, answersRu)))
   await fs.writeFile(path.join(OUT_DATA, 'traffic_signs.json'), JSON.stringify(trafficSigns))
@@ -166,6 +173,7 @@ async function main() {
       lessons: lessons.length,
       topics: topics.length,
       questions_uz: questionsUz.length,
+      questions_uzl: Object.keys(latin.q).length,
       questions_ru: questionsRu.length,
       traffic_signs: trafficSigns.length,
       images: imgCount,

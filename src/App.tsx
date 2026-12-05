@@ -35,6 +35,8 @@ import { PresenceProvider, useUserEvent } from "./hooks/usePresence";
 import { CornerSwitch } from "./components/CornerSwitch";
 import NotFound from "./pages/NotFound";
 import { safeStorage } from '@/lib/safeStorage';
+import { tr } from '@/hooks/useT';
+import { getTestLang } from '@/lib/testLang';
 
 // Shown for a moment while a page chunk loads.
 const PageFallback = () => <div className="min-h-[60vh]" />;
@@ -66,7 +68,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (isAuthenticated === null) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-pulse text-muted-foreground">Юкланмоқда...</div>
+        <div className="animate-pulse text-muted-foreground">{tr(getTestLang(), 'Юкланмоқда...', 'Загрузка...')}</div>
       </div>
     );
   }
@@ -97,7 +99,7 @@ function RootRoute() {
   if (hasSession === null) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-pulse text-muted-foreground">Юкланмоқда...</div>
+        <div className="animate-pulse text-muted-foreground">{tr(getTestLang(), 'Юкланмоқда...', 'Загрузка...')}</div>
       </div>
     );
   }

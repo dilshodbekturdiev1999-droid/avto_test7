@@ -1,4 +1,5 @@
 import { safeStorage } from './safeStorage';
+import { setTestLang } from './testLang';
 
 export type Lang = 'uz' | 'uzl' | 'ru' | 'en';
 
@@ -19,6 +20,8 @@ export function getLandingLang(): Lang {
 }
 
 export function setLandingLang(lang: Lang) {
+  // the landing's choice is the student's language everywhere (English exists only on the landing)
+  if (lang !== 'en') { setTestLang(lang); return; }
   safeStorage.setItem(LANDING_LANG_KEY, lang);
   window.dispatchEvent(new Event(LANDING_LANG_CHANGE_EVENT));
 }

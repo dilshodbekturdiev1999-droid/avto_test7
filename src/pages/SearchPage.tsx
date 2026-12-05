@@ -90,7 +90,7 @@ const SearchPage = () => {
   ];
 
   return (
-    <PageShell title="Qidiruv" icon={<SearchIcon className="h-5 w-5" />}>
+    <PageShell title={t('Қидирув', 'Поиск')} icon={<SearchIcon className="h-5 w-5" />}>
       <div className="relative mb-3">
         <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input

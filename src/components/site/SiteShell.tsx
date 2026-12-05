@@ -5,10 +5,10 @@ import { Logo } from '@/components/landing/Logo';
 import { useAccessInfo, useFullAccess } from '@/hooks/useAuth';
 import { useT } from '@/hooks/useT';
 import { safeStorage } from '@/lib/safeStorage';
+import { tariffLabel } from '@/lib/tariffs';
 
 export type SiteTab = 'home' | 'lessons' | 'practice' | 'info';
 
-const TARIFF: Record<string, string> = { standard: 'Стандарт', pro: 'Про', max: 'Макс' };
 
 // The site frame from the approved «Сайт (Apple)» sheets:
 //  desktop — left menu (4 sections + quick links + the student at the bottom) and a top bar
@@ -43,7 +43,7 @@ export function SiteShell({
   const avatarUrl = safeStorage.getItem('avatar_url');
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86400000)) : null;
   const plan = fullAccess
-    ? `${tariff ? TARIFF[tariff] ?? tariff : t('Тўлиқ', 'Полный')}${daysLeft !== null ? ` · ${daysLeft} ${t('кун', 'дн.')}` : ''}`
+    ? `${tariff ? tariffLabel(tariff, t) : t('Тўлиқ', 'Полный')}${daysLeft !== null ? ` · ${daysLeft} ${t('кун', 'дн.')}` : ''}`
     : t('Синов даври', 'Пробный период');
 
   const nav: { key: SiteTab; to: string; icon: string; label: string }[] = [

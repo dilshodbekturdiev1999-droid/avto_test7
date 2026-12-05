@@ -6,11 +6,13 @@
 // Video is intentionally not here -- it stays on YouTube and needs a live
 // connection, same as on the website.
 import type { Lesson, Topic, QuestionWithAnswers, TrafficSign } from '@/types/database';
-import type { TestLang } from './testLang';
+import { getTestLang, type TestLang } from './testLang';
+import { toUzLatin } from './uzScript';
 
-interface RawLesson { id: string; title: string; title_ru: string | null; order_index: number }
+// lessons.title and the sign texts were written in Latin; *_uz_cyr hold their Cyrillic form
+interface RawLesson { id: string; title: string; title_ru: string | null; title_uz_cyr?: string | null; order_index: number }
 interface RawTopic {
-  id: string; lesson_id: string; title_uz_cyr: string; title_ru: string | null;
+  id: string; lesson_id: string; title_uz_cyr: string; title_ru: string | null; title_uz_lat?: string | null;
   order_index: number; youtube_url: string | null;
 }
 interface RawAnswerUz { id: string; question_id: string; answer_uz_cyr: string; is_correct: boolean }
@@ -26,7 +28,10 @@ interface RawQuestionRu {
 interface RawSign {
   id: string; number: string; category: string; title: string; title_ru: string | null;
   description: string; description_ru: string | null; image_path: string | null; order_index: number;
+  title_uz_cyr?: string | null; description_uz_cyr?: string | null; category_uz_cyr?: string | null;
 }
+/** Uzbek Latin texts of the Uzbek bank, by question / answer id (same ids as questions_uz.json). */
+interface RawLatin { q: Record<string, string>; a: Record<string, string> }
 
 export type QuestionWithImage = QuestionWithAnswers & { image_url: string | null };
 
@@ -47,12 +52,40 @@ let topicsPromise: Promise<RawTopic[]> | null = null;
 let questionsUzPromise: Promise<Record<string, RawQuestionUz[]>> | null = null;
 let questionsRuPromise: Promise<Record<string, RawQuestionRu[]>> | null = null;
 let signsPromise: Promise<RawSign[]> | null = null;
+let latinPromise: Promise<RawLatin> | null = null;
 
 function rawLessons() { return (lessonsPromise ??= loadJSON<RawLesson[]>('lessons.json')); }
 function rawTopics() { return (topicsPromise ??= loadJSON<RawTopic[]>('topics.json')); }
 function rawQuestionsUz() { return (questionsUzPromise ??= loadJSON<Record<string, RawQuestionUz[]>>('questions_uz.json')); }
 function rawQuestionsRu() { return (questionsRuPromise ??= loadJSON<Record<string, RawQuestionRu[]>>('questions_ru.json')); }
 function rawSigns() { return (signsPromise ??= loadJSON<RawSign[]>('traffic_signs.json')); }
+// Only fetched in Latin mode. An older bundle without it still works: the text is converted here.
+function rawLatin() {
+  return (latinPromise ??= loadJSON<RawLatin>('questions_uzl.json').catch(() => ({ q: {}, a: {} })));
+}
+
+// ---- One place that picks the text for a language ----
+export function lessonTitle(l: RawLesson, lang: TestLang): string {
+  if (lang === 'ru') return l.title_ru || l.title;
+  if (lang === 'uzl') return l.title;
+  return l.title_uz_cyr || l.title;
+}
+export function topicTitle(t: RawTopic, lang: TestLang): string {
+  if (lang === 'ru') return t.title_ru || t.title_uz_cyr;
+  if (lang === 'uzl') return t.title_uz_lat || toUzLatin(t.title_uz_cyr);
+  return t.title_uz_cyr;
+}
+function uzQuestion(q: RawQuestionUz, lang: TestLang, lat: RawLatin | null): QuestionWithImage {
+  const latin = lang === 'uzl';
+  return {
+    id: q.id, topic_id: q.topic_id, order_index: q.order_index, image_path: q.image_path,
+    question_uz_cyr: latin ? lat?.q[q.id] || toUzLatin(q.question_uz_cyr) : q.question_uz_cyr,
+    image_url: localImageUrl('uz', q.image_path),
+    answers: latin
+      ? q.answers.map((a) => ({ ...a, answer_uz_cyr: lat?.a[a.id] || toUzLatin(a.answer_uz_cyr) }))
+      : q.answers,
+  };
+}
 
 // The website ships the question JSON but not the ~58 MB of pictures; it sets
 // VITE_IMAGES_FROM_STORAGE=1 and reads them from the public storage buckets. The road
@@ -74,7 +107,7 @@ export async function getBundledLessons(lang: TestLang): Promise<Lesson[]> {
   return rows.map((l) => ({
     id: l.id,
     order_index: l.order_index,
-    title: lang === 'ru' && l.title_ru ? l.title_ru : l.title,
+    title: lessonTitle(l, lang),
   }));
 }
 
@@ -88,7 +121,7 @@ export async function getBundledAllTopics(lang: TestLang): Promise<Topic[]> {
     lesson_id: t.lesson_id,
     order_index: t.order_index,
     youtube_url: t.youtube_url,
-    title_uz_cyr: lang === 'ru' ? (t.title_ru as string) : t.title_uz_cyr,
+    title_uz_cyr: topicTitle(t, lang),
   }));
 }
 
@@ -121,17 +154,9 @@ export async function getBundledQuestionsWithAnswers(topicId: string, lang: Test
     }
     // no RU content for this topic yet -- fall through to the Uzbek set below
   }
-  const uz = await rawQuestionsUz();
+  const [uz, lat] = await Promise.all([rawQuestionsUz(), lang === 'uzl' ? rawLatin() : null]);
   const rows = uz[topicId] ?? [];
-  return rows.map((q) => ({
-    id: q.id,
-    topic_id: q.topic_id,
-    order_index: q.order_index,
-    image_path: q.image_path,
-    question_uz_cyr: q.question_uz_cyr,
-    image_url: localImageUrl('uz', q.image_path),
-    answers: q.answers,
-  }));
+  return rows.map((q) => uzQuestion(q, lang, lat));
 }
 
 export async function getBundledTrafficSigns(lang: TestLang): Promise<TrafficSign[]> {
@@ -139,10 +164,11 @@ export async function getBundledTrafficSigns(lang: TestLang): Promise<TrafficSig
   return rows.map((s) => ({
     id: s.id,
     number: s.number,
-    category: s.category,
+    category: s.category, // the key (Latin, as stored); the shown name is category_label
+    category_label: lang === 'uz' ? s.category_uz_cyr || s.category : s.category,
     image_path: s.image_path,
-    title: lang === 'ru' && s.title_ru ? s.title_ru : s.title,
-    description: lang === 'ru' && s.description_ru ? s.description_ru : s.description,
+    title: lang === 'ru' ? s.title_ru || s.title : lang === 'uz' ? s.title_uz_cyr || s.title : s.title,
+    description: lang === 'ru' ? s.description_ru || s.description : lang === 'uz' ? s.description_uz_cyr || s.description : s.description,
     image_url: localImageUrl('signs', s.image_path),
   }));
 }
@@ -174,11 +200,27 @@ interface BankIndex {
   lessonOrder: string[];
 }
 
-let bankIndexPromise: Promise<BankIndex> | null = null;
+// One index per Uzbek script: the Uzbek entries carry Cyrillic or Latin text, the Russian
+// ones are the same in both. Mistakes, bookmarks, duels and search ask by id, so a question
+// always shows in the letters the student chose.
+const bankIndexPromises = new Map<'uz' | 'uzl', Promise<BankIndex>>();
 
-function bankIndex(): Promise<BankIndex> {
-  return (bankIndexPromise ??= (async () => {
-    const [lessons, topics, uz, ru] = await Promise.all([rawLessons(), rawTopics(), rawQuestionsUz(), rawQuestionsRu()]);
+function bankIndex(lang: TestLang = getTestLang()): Promise<BankIndex> {
+  const script: 'uz' | 'uzl' = lang === 'uzl' ? 'uzl' : 'uz';
+  let p = bankIndexPromises.get(script);
+  if (!p) {
+    p = buildBankIndex(script);
+    p.catch(() => bankIndexPromises.delete(script));
+    bankIndexPromises.set(script, p);
+  }
+  return p;
+}
+
+function buildBankIndex(script: 'uz' | 'uzl'): Promise<BankIndex> {
+  return (async () => {
+    const [lessons, topics, uz, ru, lat] = await Promise.all([
+      rawLessons(), rawTopics(), rawQuestionsUz(), rawQuestionsRu(), script === 'uzl' ? rawLatin() : null,
+    ]);
     const lessonList = [...lessons].sort((a, b) => a.order_index - b.order_index);
     const lessonById = new Map(lessonList.map((l) => [l.id, l]));
     const orderedTopics = [...topics]
@@ -199,11 +241,8 @@ function bankIndex(): Promise<BankIndex> {
       const uzRows = uz[t.id] ?? [];
       const uzEntries = uzRows.map((q, i): IndexedQuestion => ({
         bank: 'uz',
-        question: {
-          id: q.id, topic_id: q.topic_id, order_index: q.order_index, image_path: q.image_path,
-          question_uz_cyr: q.question_uz_cyr, image_url: localImageUrl('uz', q.image_path), answers: q.answers,
-        },
-        topicId: t.id, topicTitle: t.title_uz_cyr, lessonId: lesson.id, lessonTitle: lesson.title,
+        question: uzQuestion(q, script, lat),
+        topicId: t.id, topicTitle: topicTitle(t, script), lessonId: lesson.id, lessonTitle: lessonTitle(lesson, script),
         position: i + 1, topicCount: uzRows.length,
       }));
       const ruRows = ru[t.id] ?? [];
@@ -224,12 +263,12 @@ function bankIndex(): Promise<BankIndex> {
       for (const e of [...uzEntries, ...ruEntries]) out.byId.set(e.question.id, e);
     }
     return out;
-  })());
+  })();
 }
 
 /** One question (either bank) by id, with its lesson/topic/position. */
-export async function getBundledQuestionById(id: string): Promise<IndexedQuestion | null> {
-  return (await bankIndex()).byId.get(id) ?? null;
+export async function getBundledQuestionById(id: string, lang: TestLang = getTestLang()): Promise<IndexedQuestion | null> {
+  return (await bankIndex(lang)).byId.get(id) ?? null;
 }
 
 /**
@@ -238,8 +277,9 @@ export async function getBundledQuestionById(id: string): Promise<IndexedQuestio
  * getBundledQuestionsWithAnswers.
  */
 export async function getBundledAllQuestions(lang: TestLang): Promise<IndexedQuestion[]> {
-  const idx = await bankIndex();
-  if (lang === 'uz') return idx.uz;
+  const idx = await bankIndex(lang);
+  // both Uzbek scripts: the Uzbek bank (the index already carries the right letters)
+  if (lang !== 'ru') return idx.uz;
   return idx.topicOrder.flatMap((topicId) => {
     const ruRows = idx.ruByTopic.get(topicId) ?? [];
     return ruRows.length > 0 ? ruRows : idx.uzByTopic.get(topicId) ?? [];

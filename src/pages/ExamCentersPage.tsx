@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/useT';
 import { useTestLang } from '@/hooks/useTestLang';
 import { useToast } from '@/hooks/use-toast';
+import { toUzLatinCached } from '@/lib/uzScript';
 import { EXAM_CENTERS, googleMapsUrl, telHref, yandexMapsUrl, type ExamCenter } from '@/features/centers/centers';
 
 const ExamCentersPage = () => {
@@ -16,7 +17,10 @@ const ExamCentersPage = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [open, setShown] = useState<ExamCenter | null>(null);
   const setOpen = (c: ExamCenter) => { setShown(c); setIsOpen(true); };
-  const name = (c: ExamCenter) => (lang === 'ru' ? c.nameRu : c.name);
+  const name = (c: ExamCenter) => t(c.name, c.nameRu);
+  // the official address is Uzbek: Cyrillic in «Ўзбекча», Latin (the official form) otherwise
+  const address = (c: ExamCenter) => (lang === 'uz' ? c.address : toUzLatinCached(c.address));
+  const transport = (c: ExamCenter) => (lang === 'ru' && c.transportRu ? c.transportRu : lang === 'uz' ? c.transport : toUzLatinCached(c.transport ?? ''));
 
   const copy = async (text: string) => {
     try {
@@ -28,7 +32,7 @@ const ExamCentersPage = () => {
   };
 
   return (
-    <PageShell title="Imtihon markazlari" icon={<MapPin className="h-5 w-5" />}>
+    <PageShell title={t('Имтиҳон марказлари', 'Экзаменационные центры')} icon={<MapPin className="h-5 w-5" />}>
       <p className="mb-4 text-sm text-muted-foreground">
         {t(
           `Ўзбекистон бўйлаб ${EXAM_CENTERS.length} та расмий имтиҳон маркази`,
@@ -48,7 +52,7 @@ const ExamCentersPage = () => {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-bold leading-tight text-foreground">{name(c)}</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{c.address}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{address(c)}</span>
             </span>
           </button>
         ))}
@@ -65,10 +69,10 @@ const ExamCentersPage = () => {
 
               <Row icon={MapPin} label={t('Манзил', 'Адрес')}>
                 <span className="flex items-start gap-2">
-                  <span className="flex-1">{open.address}</span>
+                  <span className="flex-1">{address(open)}</span>
                   <button
                     type="button"
-                    onClick={() => copy(open.address)}
+                    onClick={() => copy(address(open))}
                     aria-label={t('Нусхалаш', 'Копировать')}
                     className="text-muted-foreground"
                   >
@@ -81,7 +85,7 @@ const ExamCentersPage = () => {
               </Row>
               {open.transport && (
                 <Row icon={TramFront} label={t('Транспорт', 'Транспорт')}>
-                  {lang === 'ru' && open.transportRu ? open.transportRu : open.transport}
+                  {transport(open)}
                 </Row>
               )}
               {open.phones.map((p) => (
