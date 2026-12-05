@@ -164,7 +164,8 @@ Deno.serve(async (req) => {
             }
           : {
               user_id: userId,
-              tests_taken: (currentStats?.tests_taken ?? 0) + 1,
+              // finishing "fix my mistakes" in a topic sends 0/0: not a new test
+              tests_taken: (currentStats?.tests_taken ?? 0) + ((correct_count || 0) + (wrong_count || 0) > 0 ? 1 : 0),
               correct_answers: (currentStats?.correct_answers ?? 0) + (correct_count || 0),
               wrong_answers: (currentStats?.wrong_answers ?? 0) + (wrong_count || 0),
             }
