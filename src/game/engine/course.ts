@@ -45,6 +45,11 @@ export interface Course {
   /** Finish line (southbound), z. */
   finish: Rect;
   finishLine: number;
+  /** Each category's own 90° corridor and snake (past the entry bar). The exam videos: "the first
+   * turn after the estakada is the trucks' lane, yours is the second" (B) / "the first left turn is
+   * the trucks' lane, yours" (C); "the first snake on the right is yours, the second the trucks'".
+   * Driving into the other category's = off route (100). */
+  lanes: Record<Category, Rect[]>;
   /** Island outlines in metres, for the yellow-line checks. */
   islands: [number, number][][];
   /** Yellow lines (yellow kerbs + the bays' painted open sides) as polylines, metres. */
@@ -95,6 +100,14 @@ export function buildCourse(meta: AutodromeMeta): Course {
     parallel: {
       B: { rect: union(bayB), bays: bayB, line: mx(1286) },
       C: { rect: bayC, bays: [bayC], line: mx(1405) },
+    },
+    lanes: {
+      // 90° corridor: the second left turn off the top road (west); snake: the upper one
+      B: [R(1203, 850, 1313, 1133), R(1203, 1008, 1583, 1133), R(1470, 1008, 1583, 1292),
+        R(550, 483, 983, 617), R(550, 617, 683, 1083), R(333, 1083, 567, 1233)],
+      // 90° corridor: the first left turn after the estakada; snake: the lower one
+      C: [R(1392, 617, 1503, 913), R(1392, 778, 1873, 913), R(1750, 778, 1873, 1080),
+        R(700, 1140, 985, 1255), R(667, 1250, 790, 1500), R(470, 1500, 700, 1615)],
     },
     finish: R(1480, 2950, 1650, 3330),
     finishLine: mz(3185),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { buzz, lockLandscape, unlockOrientation } from './engine/platform';
 import { gpuLabel, isTouchDevice, pickQuality } from './engine/device';
@@ -12,7 +12,7 @@ import { createPhysics, initRapier, type DriveInput, type Gear } from './engine/
 import { buildScene, type MirrorRect } from './engine/scene';
 import { createSkids } from './engine/skids';
 import { EngineSound } from './engine/sound';
-import { VEHICLES, withRig } from './engine/vehicles';
+import { VEHICLES, examGears, withRig } from './engine/vehicles';
 import { gameFile, lowDevice } from './engine/preload';
 import ResultScreen from './ui/ResultScreen';
 import { COLORS, type GameSetup } from './ui/SetupScreen';
@@ -30,12 +30,34 @@ function BeltIcon({ className }: { className?: string }) {
   );
 }
 
-/** Where the two side-mirror windows go (CSS px, origin top-left). Landscape only. */
-function mirrorRects(vw: number): { left: MirrorRect; right: MirrorRect } {
-  const w = Math.round(Math.min(vw * 0.22, 240));
-  const h = Math.round(w * 0.5);
-  const y = 96;
-  return { left: { x: 12, y, w, h }, right: { x: vw - 12 - w, y, w, h } };
+/** Free room for the side mirrors, measured off the real controls (CSS px): below the top bar
+ *  (back button + minimap on one side, time / penalty / camera / menu on the other), above the
+ *  wheel, pedals, gear selector and button strip, inside the notch insets. */
+interface MirrorRoom {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  phone: boolean;
+}
+
+/** Where the two side-mirror windows go (CSS px, origin top-left): the top corners, under the top
+ *  bar, never over a control; the middle stays free for the exercise hint and penalty toasts.
+ *  Phone ≤ 200 px wide, computer ≤ 260 px, never over 22% of the width; shrunk when the screen is low. */
+function mirrorRects(vw: number, vh: number, room: MirrorRoom | null = null): { left: MirrorRect; right: MirrorRect } {
+  const top = room?.top ?? 96;
+  const bottom = room?.bottom ?? vh - 200;
+  let w = Math.round(Math.min(vw * 0.22, room?.phone ? 200 : 260));
+  let h = Math.round(w * 0.5);
+  const fit = Math.floor(bottom - top);
+  if (h > fit) {
+    h = Math.max(36, fit);
+    w = h * 2;
+  }
+  const y = Math.round(top);
+  const l = Math.round(room?.left ?? 12);
+  const r = Math.round(room?.right ?? 12);
+  return { left: { x: l, y, w, h }, right: { x: vw - r - w, y, w, h } };
 }
 
 /** Prava On look for the in-game controls: white panels, blue = on. */
@@ -190,7 +212,14 @@ export default function GameView({
   const mirrorsRef = useRef(false);
   const signalRef = useRef<-1 | 0 | 1>(0);
   const hazardRef = useRef(false);
-  const rectsRef = useRef(mirrorRects(window.innerWidth));
+  const [mirrorRoom, setMirrorRoom] = useState<MirrorRoom | null>(null);
+  const rectsRef = useRef(mirrorRects(window.innerWidth, window.innerHeight));
+  // mirrors switched on by themselves for reversing (off again when leaving R)
+  const autoMirror = useRef(false);
+  const topRightRef = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const gearBoxRef = useRef<HTMLDivElement>(null);
+  const pedalsRef = useRef<HTMLDivElement>(null);
   const wheelRef = useRef<HTMLDivElement>(null);
   const wheelDrag = useRef<{ id: number; last: number; angle: number } | null>(null);
 
@@ -245,8 +274,43 @@ export default function GameView({
     hazardRef.current = hazard;
   }, [hazard]);
   useEffect(() => {
-    rectsRef.current = mirrorRects(vp.w);
-  }, [vp]);
+    rectsRef.current = mirrorRects(vp.w, vp.h, mirrorRoom);
+  }, [vp, mirrorRoom]);
+  // Reverse gear: the side mirrors come up by themselves (a driver looks in them to reverse) and go
+  // away again in another gear, unless the player had them on already or touched the button.
+  useEffect(() => {
+    if (gear === 'R') {
+      if (!mirrorsRef.current) {
+        autoMirror.current = true;
+        mirrorsRef.current = true;
+        setMirrors(true);
+      }
+    } else if (autoMirror.current) {
+      autoMirror.current = false;
+      mirrorsRef.current = false;
+      setMirrors(false);
+    }
+  }, [gear]);
+  // Room for the mirrors, off the controls as laid out on this screen right now.
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const measure = () => {
+      const rects = [miniRef.current, topRightRef.current].filter(Boolean).map((e) => e!.getBoundingClientRect());
+      const lows = [wheelRef.current, stripRef.current, gearBoxRef.current, pedalsRef.current].filter(Boolean).map((e) => e!.getBoundingClientRect());
+      if (!rects.length || !lows.length) return;
+      const next: MirrorRoom = {
+        top: Math.max(...rects.map((r) => r.bottom)) + 10,
+        bottom: Math.min(...lows.map((r) => r.top)) - 10,
+        left: Math.max(12, ins.l + 6),
+        right: Math.max(12, ins.r + 6),
+        phone: touchUi && Math.min(window.innerWidth, window.innerHeight) < 600,
+      };
+      setMirrorRoom((o) => (o && o.top === next.top && o.bottom === next.bottom && o.left === next.left && o.right === next.right && o.phone === next.phone ? o : next));
+    };
+    measure();
+    const id = window.setTimeout(measure, 300); // after fonts / scale settle
+    return () => window.clearTimeout(id);
+  }, [ready, vp, ui, hand, narrow, ins, touchUi, exam]);
 
   // Phones are played in landscape; when held upright the game waits behind a "rotate" screen.
   useEffect(() => {
@@ -306,7 +370,7 @@ export default function GameView({
         const quality = pickQuality();
         const assets = await loadGameAssets((p) => !disposed && setProgress(p), lowDevice(), baseProfile.file, baseProfile.hasLow);
         if (disposed) return;
-        const profile = withRig(baseProfile, assets.carRig);
+        const profile = exam ? examGears(withRig(baseProfile, assets.carRig)) : withRig(baseProfile, assets.carRig);
         const gs = buildScene(host, assets, quality, profile);
         const start = { x: assets.meta.start.x, z: assets.meta.start.y, heading: assets.meta.start.heading };
         const phys = createPhysics(gs.staticRoot, assets.meta, start, profile);
@@ -691,8 +755,11 @@ export default function GameView({
           // pedals, wheel and button row never cover it. Computers keep the original camera.
           const ph = touch && mode !== 'top';
           // Only a small, capped pull-back with speed (it used to grow and the car ran away from the camera).
-          const dist = (mode === 'top' ? 16 + profile.chaseDist - 6.4 : (ph ? profile.chaseDist * 0.82 : profile.chaseDist) + Math.min(Math.abs(kmh) * (ph ? 0.006 : 0.01), ph ? 0.35 : 0.6)) * (tall && mode !== 'top' ? 1.1 : 1);
-          const height = (mode === 'top' ? 15 : (ph ? profile.chaseHeight * 0.86 : profile.chaseHeight) + lookPitch * 5) + (tall && mode !== 'top' ? 0.8 : 0);
+          // Exam mode drives at 10-20 km/h: the camera tucks in a little lower and closer as the car
+          // gets going and the view widens sooner, so 20 km/h reads as 20 (the speed itself is untouched).
+          const feel = exam && mode !== 'top' ? Math.min(Math.abs(kmh) / 20, 1) * 0.08 : 0;
+          const dist = (1 - feel) * (mode === 'top' ? 16 + profile.chaseDist - 6.4 : (ph ? profile.chaseDist * 0.82 : profile.chaseDist) + Math.min(Math.abs(kmh) * (ph ? 0.006 : 0.01), ph ? 0.35 : 0.6)) * (tall && mode !== 'top' ? 1.1 : 1);
+          const height = (1 - feel) * ((mode === 'top' ? 15 : (ph ? profile.chaseHeight * 0.86 : profile.chaseHeight) + lookPitch * 5) + (tall && mode !== 'top' ? 0.8 : 0));
           // The camera rides on the car: its position is rebuilt from the car every frame, only the
           // angle behind the car and the height are smoothed. The old world-space lag trailed by
           // speed/5 m (3 m at 60 km/h), so at speed the car pulled away from the camera.
@@ -711,7 +778,7 @@ export default function GameView({
           gs.camera.position.copy(camPos);
           camLook.set(tr.x - Math.sin(yaw) * (ph ? 3.0 : 2.5), tr.y + (ph ? -0.9 : 0.9), tr.z - Math.cos(yaw) * (ph ? 3.0 : 2.5));
           gs.camera.lookAt(camLook);
-          gs.camera.fov = fovFor((ph ? 50 : 55) + Math.min(Math.abs(kmh) * 0.12, 6));
+          gs.camera.fov = fovFor((ph ? 50 : 55) + Math.min(Math.abs(kmh) * (exam ? 0.3 : 0.12), 6));
           gs.camera.near = 0.3;
           if (import.meta.env.DEV) {
             // screenshot scripts: window.__cam = { p: [x,y,z], l: [x,y,z], fov }
@@ -961,7 +1028,7 @@ export default function GameView({
         <>
           {/* Side mirrors (drawn into the canvas; these are just the frames) */}
           {mirrors && (['left', 'right'] as const).map((k) => {
-            const r = mirrorRects(vp.w)[k];
+            const r = mirrorRects(vp.w, vp.h, mirrorRoom)[k];
             return (
               <div
                 key={k}
@@ -996,7 +1063,7 @@ export default function GameView({
             </div>
             )}
 
-            <div className="pointer-events-auto flex items-start gap-2" style={{ transform: `scale(${ui})`, transformOrigin: 'top right' }}>
+            <div ref={topRightRef} className="pointer-events-auto flex items-start gap-2" style={{ transform: `scale(${ui})`, transformOrigin: 'top right' }}>
               <div className={`flex h-11 items-center rounded-full px-3.5 text-sm font-semibold tabular-nums ${panel}`}>
                 <span ref={timeRef}>0:00</span>
               </div>
@@ -1093,7 +1160,7 @@ export default function GameView({
 
           {/* Car controls (belt, engine, parking brake) above the light switches */}
           {/* narrow phones (iPhone in landscape): two rows, so the gear selector never covers them */}
-          <div className={`absolute flex items-center ${touchUi ? 'gap-1' : 'gap-1.5'} ${narrow ? 'flex-col' : ''}`} style={{ left: lay.stripX, bottom: 'calc(12px + var(--safe-bottom))', transform: `translateX(-50%) scale(${ui})`, transformOrigin: 'bottom center' }}>
+          <div ref={stripRef} className={`absolute flex items-center ${touchUi ? 'gap-1' : 'gap-1.5'} ${narrow ? 'flex-col' : ''}`} style={{ left: lay.stripX, bottom: 'calc(12px + var(--safe-bottom))', transform: `translateX(-50%) scale(${ui})`, transformOrigin: 'bottom center' }}>
             <div className="flex gap-1.5">
               {([
                 { key: 'belt', on: belt, icon: <BeltIcon className="h-5 w-5" />, act: () => setBelt((v) => !v), label: t('Камар', 'Ремень'), kind: 'blue' as const },
@@ -1108,7 +1175,7 @@ export default function GameView({
             {!narrow && <div className="mx-0.5 h-7 w-px bg-white/70" />}
             <div className="flex gap-1.5">
               {([
-                { key: 'mirrors', on: mirrors, icon: <FlipHorizontal2 className="h-5 w-5" />, act: () => setMirrors((v) => !v), label: t('Кўзгу', 'Зеркала'), kind: 'blue' as const },
+                { key: 'mirrors', on: mirrors, icon: <FlipHorizontal2 className="h-5 w-5" />, act: () => { autoMirror.current = false; setMirrors((v) => !v); }, label: t('Кўзгу', 'Зеркала'), kind: 'blue' as const },
                 { key: 'left', on: signal === -1 && !hazard, icon: <ArrowBigLeft className="h-5 w-5" />, act: () => { setHazard(false); setSignalState((v) => (v === -1 ? 0 : -1)); }, label: t('Чап', 'Влево'), kind: 'amber' as const },
                 { key: 'hazard', on: hazard, icon: <TriangleAlert className="h-5 w-5" />, act: () => { setHazard((v) => !v); setSignalState(0); }, label: t('Авария', 'Аварийка'), kind: 'red' as const },
                 { key: 'right', on: signal === 1 && !hazard, icon: <ArrowBigRight className="h-5 w-5" />, act: () => { setHazard(false); setSignalState((v) => (v === 1 ? 0 : 1)); }, label: t('Ўнг', 'Вправо'), kind: 'amber' as const },
@@ -1121,7 +1188,7 @@ export default function GameView({
           </div>
 
           {/* Gear selector */}
-          <div className={`absolute flex flex-col gap-1 rounded-2xl p-1.5 ${panel}`} style={{ [padSide]: lay.gearOff, bottom: 'calc(16px + var(--safe-bottom))', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
+          <div ref={gearBoxRef} className={`absolute flex flex-col gap-1 rounded-2xl p-1.5 ${panel}`} style={{ [padSide]: lay.gearOff, bottom: 'calc(16px + var(--safe-bottom))', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
             {(['R', 'N', '1', '2'] as Gear[]).map((g) => (
               <button
                 key={g}
@@ -1135,7 +1202,7 @@ export default function GameView({
           </div>
 
           {/* Pedals */}
-          <div className={`absolute flex items-end gap-3 ${hand === 'right' ? 'flex-row-reverse' : ''}`} style={{ [padSide]: lay.padOff, bottom: 'calc(12px + var(--safe-bottom))', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
+          <div ref={pedalsRef} className={`absolute flex items-end gap-3 ${hand === 'right' ? 'flex-row-reverse' : ''}`} style={{ [padSide]: lay.padOff, bottom: 'calc(12px + var(--safe-bottom))', transform: `scale(${ui})`, transformOrigin: `bottom ${padSide}` }}>
             <div {...pedal('brake')} ref={brakePedRef} className="group flex flex-col items-center" style={{ touchAction: 'none' }}>
               <div className={`flex h-[78px] w-[84px] flex-col justify-evenly rounded-2xl px-3 transition-transform group-active:scale-95 group-data-[on=1]:scale-95 ${panel}`}>
                 {[0, 1, 2, 3].map((i) => <div key={i} className="h-1.5 rounded-full bg-slate-300 group-active:bg-red-400 group-data-[on=1]:bg-red-400" />)}

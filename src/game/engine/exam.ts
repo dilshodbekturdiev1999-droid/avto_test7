@@ -386,6 +386,12 @@ export function createExam(category: Category, course: Course) {
       ended = 'fail';
     }
 
+    // ---------------- 3 and 5: the other category's 90° corridor or snake = off route
+    if (course.lanes[other].some((r) => inRect(r, f.pos.x, f.pos.z, -0.5))) {
+      add('off_route');
+      ended = 'fail';
+    }
+
     // ---------------- 9: parallel parking (mine), other category's = off route
     const myPar = course.parallel[category];
     const bay = myPar.bays.find((b) => inRect(b, f.pos.x, f.pos.z, 1.0)) ?? null;

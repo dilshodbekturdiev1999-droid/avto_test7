@@ -151,6 +151,26 @@ export const ISUZU: VehicleProfile = {
 
 export const VEHICLES: VehicleProfile[] = [COBALT, ONIX, MALIBU, ISUZU];
 
+/** Exam mode (with penalties): 1st gear runs out at 15 km/h, 2nd goes to 50, as on a real car
+ *  at the exam (the limit there is 20). Pull per gear is set per car so each still feels like
+ *  itself (Malibu quickest, Isuzu slowest) without any of them being jumpy or sluggish
+ *  (table: scripts/test-accel.ts --exam). The free mode keeps the profile as it is. */
+export const EXAM_FIRST_KMH = 15;
+const EXAM_FORCE: Record<string, [number, number]> = {
+  cobalt: [0.64, 0.56],
+  onix: [0.58, 0.54],
+  malibu: [0.56, 0.58],
+  isuzu: [0.62, 0.52],
+};
+export function examGears(p: VehicleProfile): VehicleProfile {
+  const [f1, f2] = EXAM_FORCE[p.id] ?? [p.gearForce['1'], p.gearForce['2']];
+  return {
+    ...p,
+    gearLimit: { ...p.gearLimit, '1': EXAM_FIRST_KMH, '2': TOP_KMH },
+    gearForce: { ...p.gearForce, '1': f1, '2': f2 },
+  };
+}
+
 /** Rig measured by prepare_car.py (wheel hubs, bumpers, width, height). */
 export interface CarRigJson {
   wheel_fl: [number, number, number];
