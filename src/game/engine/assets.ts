@@ -24,6 +24,10 @@ export interface AutodromeMeta {
   ramp?: { x0: number; x1: number; h: number; foot_s: number; top_s: number; top_n: number; foot_n: number; line: number };
   trees: TreeSpot[];
   sun: [number, number, number];
+  /** Yellow kerb stretches (the exercise lines), polylines in plan metres. */
+  yellow_kerbs?: [number, number][][];
+  /** Gap in the north fence for the railway (plan metres). */
+  rail_gap?: [number, number];
 }
 
 export interface GameAssets {

@@ -6,6 +6,8 @@ import * as THREE from 'three';
 export interface MarkingsJson {
   white: MarkingSet;
   yellow: MarkingSet;
+  /** the start lanes' green lines (as in the exam video) */
+  green?: MarkingSet;
 }
 interface MarkingSet {
   /** shapes: rings of flat x,z pairs, the first ring is the outline, the rest are holes */
@@ -15,7 +17,11 @@ interface MarkingSet {
 }
 
 const HEIGHT = 0.006; // just above the asphalt; polygonOffset does the rest
-const PAINT = { white: new THREE.Color().setRGB(0.92, 0.92, 0.9), yellow: new THREE.Color().setRGB(0.86, 0.6, 0.06) };
+const PAINT = {
+  white: new THREE.Color().setRGB(0.92, 0.92, 0.9),
+  yellow: new THREE.Color().setRGB(0.86, 0.6, 0.06),
+  green: new THREE.Color().setRGB(0.05, 0.2, 0.08), // the dark road green of the exam video
+};
 
 function build(set: MarkingSet): THREE.BufferGeometry {
   const pos: number[] = [];
@@ -122,12 +128,12 @@ uniform float viewH;`,
   return m;
 }
 
-/** The paint meshes (white and yellow), ready to add to the scene. */
+/** The paint meshes (white, yellow, green), ready to add to the scene. */
 export function buildMarkings(data: MarkingsJson): THREE.Group {
   const g = new THREE.Group();
   g.name = 'Markings';
   const viewH = { value: 800 };
-  for (const key of ['white', 'yellow'] as const) {
+  for (const key of ['white', 'yellow', 'green'] as const) {
     const set = data[key];
     if (!set || (!set.polys.length && !set.lines.length)) continue;
     const mesh = new THREE.Mesh(build(set), paintMaterial(PAINT[key], viewH));

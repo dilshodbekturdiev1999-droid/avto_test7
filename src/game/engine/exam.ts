@@ -2,7 +2,7 @@
 // Desktop\avtodrom (summary: blender/exam_spec.md). Pure logic: the game feeds
 // the car's state every frame and gets back the penalties it earned and why.
 import type { Category } from './vehicles';
-import { distToIslands, inRect, type Course, type Rect } from './course';
+import { distToLines, inRect, type Course, type Rect } from './course';
 import type { Gear } from './physics';
 
 export type Light = 'red' | 'yellow' | 'green';
@@ -228,10 +228,8 @@ export function createExam(category: Category, course: Course) {
     const m = Math.min(dn, ds, dw, de);
     return m === dn ? 'N' : m === ds ? 'S' : m === dw ? 'W' : 'E';
   };
-  const yellowAt = (p: Pt) => {
-    if (!course.yellowZones.some((r) => inRect(r, p.x, p.z))) return false;
-    return distToIslands(course.islands, p.x, p.z) <= course.edgeOff + course.edgeW / 2 + 0.1;
-  };
+  // A wheel on the yellow kerb or touching it (tyre half width ~0.1 m), or on a bay's yellow paint.
+  const yellowAt = (p: Pt) => distToLines(course.yellow, p.x, p.z) <= 0.18;
 
   function update(f: ExamFrame): Penalty[] {
     fresh.length = 0;
@@ -390,18 +388,20 @@ export function createExam(category: Category, course: Course) {
 
     // ---------------- 9: parallel parking (mine), other category's = off route
     const myPar = course.parallel[category];
-    const inPar = inRect(myPar.rect, f.pos.x, f.pos.z, 1.0);
+    const bay = myPar.bays.find((b) => inRect(b, f.pos.x, f.pos.z, 1.0)) ?? null;
+    const inPar = bay !== null;
     if (inPar) {
       par.in = true;
       if (still && stillT > 1) {
         par.stops++;
         const onLine = Math.abs(f.wheels[1].x - myPar.line) <= 0.35 && Math.abs(f.wheels[3].x - myPar.line) <= 0.35;
         if (onLine) par.good = true;
-        if (f.wheels.every((w) => inRect(myPar.rect, w.x, w.z, 0.3))) par.full = true;
+        if (bay && f.wheels.every((w) => inRect(bay, w.x, w.z, 0.3))) par.full = true;
       }
       if (category === 'B') {
-        // standing on the yellow line: 20 points, and again every 3 s
-        if (f.wheels.some((w) => yellowAt(w))) {
+        // standing on the yellow line: 20 points, and again every 3 s. Only while stopped: the bay's
+        // open side is a yellow line too (as in the exam video), and the car has to cross it to get in.
+        if (still && f.wheels.some((w) => yellowAt(w))) {
           if (par.yellowT === 0) add('par_yellow');
           par.yellowT += dt;
           if (par.yellowT >= 3) par.yellowT = 0;
@@ -415,7 +415,7 @@ export function createExam(category: Category, course: Course) {
       } else add('par_short');
       par.stops = -1e9;
     }
-    if (inRect(course.parallel[other].rect, f.pos.x, f.pos.z, -0.5)) {
+    if (course.parallel[other].bays.some((b) => inRect(b, f.pos.x, f.pos.z, -0.5))) {
       add('off_route');
       ended = 'fail';
     }

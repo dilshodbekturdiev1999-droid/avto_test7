@@ -977,7 +977,7 @@ export default function GameView({
               <button {...release(onExit)} className={`${roundBtn} ${panel}`} aria-label={t('Орқага', 'Назад')}>
                 <ArrowLeft className="h-5 w-5" />
               </button>
-              <canvas ref={miniRef} width={92} height={106} className="h-[80px] w-[70px] rounded-2xl border-2 border-white shadow-[0_2px_12px_rgba(15,23,42,0.22)]" />
+              <canvas ref={miniRef} width={66} height={106} className="h-[80px] w-[50px] rounded-2xl border-2 border-white shadow-[0_2px_12px_rgba(15,23,42,0.22)]" />
             </div>
 
             {touchUi ? (

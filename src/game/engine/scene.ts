@@ -156,7 +156,7 @@ uniform sampler2D detailMap;
 uniform float detailStrength;
 varying vec3 vWPos;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-  vec3 asph = vec3(0.156, 0.153, 0.18);
+  vec3 asph = vec3(0.25, 0.255, 0.305); // light grey deck, as in the exam video
   vec2 duv = (vec2(vWPos.x, vWPos.z) / 4.0);
   float fadeD = 1.0 - smoothstep(22.0, 80.0, length(cameraPosition - vWPos));
   diffuseColor.rgb = asph * mix(vec3(1.0), texture2D(detailMap, duv).rgb * 2.0, detailStrength * fadeD);`);
@@ -392,7 +392,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
       // catcher on the same surface carries the car's live shadow over the bridge.
       if (quality !== 'low') deckCatchers.push(mesh);
     }
-    if (mat.name === 'Curb' && !kerbs.includes(mat)) {
+    if ((mat.name === 'Curb' || mat.name === 'CurbYellow') && !kerbs.includes(mat)) {
       // Painted kerbs stay bright and readable even in shade.
       mat.emissive = new THREE.Color(0xffffff);
       mat.emissiveMap = mat.map;
