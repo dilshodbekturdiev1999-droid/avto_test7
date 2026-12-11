@@ -6,19 +6,23 @@
 /** Bump when anything in public/game changes, so devices fetch the new files. */
 import { ASSETS_LOCAL } from './platform';
 
-export const GAME_VERSION = '2026-12-12c';
+export const GAME_VERSION = '2026-12-12d';
 const CACHE = `avtodrom-${GAME_VERSION}`;
 const BASE = `${import.meta.env.BASE_URL}game/`;
 
 const files = new Map<string, Promise<ArrayBuffer>>();
 const sizes = new Map<string, { loaded: number; total: number }>();
 
-/** Weak phones get the lighter car model (same rule as the game's quality pick). */
+/** Phones and tablets get the lighter car model (the site always does). The full models are
+ *  200-360k triangles, drawn twice a frame with the shadow pass: on Android they cost frames and
+ *  the difference is not visible at phone size (2026-12-11). Computers keep the full ones. */
 export function lowDevice() {
   const forced = new URLSearchParams(window.location.search).get('q');
   if (forced) return forced === 'low';
   const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 4;
-  return !ASSETS_LOCAL || mem <= 2;
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const touch = coarse && Math.min(window.screen.width, window.screen.height) < 900;
+  return !ASSETS_LOCAL || mem <= 2 || touch;
 }
 
 async function openCache(): Promise<Cache | null> {

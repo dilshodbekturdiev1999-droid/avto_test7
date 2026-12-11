@@ -314,20 +314,28 @@ export default function GameView({
 
   // Phones are played in landscape; when held upright the game waits behind a "rotate" screen.
   useEffect(() => {
-    const update = () => {
-      setPortrait(window.innerHeight > window.innerWidth);
-      setVp({ w: window.innerWidth, h: window.innerHeight });
-      const m = readSideInsets();
-      setIns((o) => (o.l === m.l && o.r === m.r ? o : m));
+    // The 1 s poll used to set a new vp object every time: the whole HUD re-rendered and the
+    // mirror room was measured again once a second (a hitch per second on phones). Now state
+    // changes only when the size or the insets really changed; the insets are read on resize only.
+    const update = (insetsToo = true) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      setPortrait(h > w);
+      setVp((o) => (o.w === w && o.h === h ? o : { w, h }));
+      if (insetsToo) {
+        const m = readSideInsets();
+        setIns((o) => (o.l === m.l && o.r === m.r ? o : m));
+      }
     };
+    const onResize = () => update(true);
     update();
-    const poll = window.setInterval(update, 1000);
-    window.addEventListener('resize', update);
-    window.addEventListener('orientationchange', update);
+    const poll = window.setInterval(() => update(false), 1000);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
     return () => {
       window.clearInterval(poll);
-      window.removeEventListener('resize', update);
-      window.removeEventListener('orientationchange', update);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
     };
   }, []);
 
@@ -402,8 +410,10 @@ export default function GameView({
         // Medium phones (e.g. Mali-G57 Androids: 40-47 fps and up to 30 stutters a game at 1.75, each
         // lowering of the sharpness is itself a stutter) start right away where they hold 60.
         const weakTouch = touchUi && quality === 'medium';
-        const minRatio = Math.min(quality === 'low' ? 1 : weakTouch ? 1.1 : 1.25, maxRatio);
-        let ratio = Math.min(maxRatio, quality === 'low' ? 1 : weakTouch ? 1.35 : quality === 'medium' ? 1.75 : 2);
+        // 2026-12-11: with the lighter cars/campus on phones and no per-second HUD re-render, medium
+        // phones start sharper (1.35 looked blurry on 2.6-3x screens) and never drop below 1.25.
+        const minRatio = Math.min(quality === 'low' ? 1 : 1.25, maxRatio);
+        let ratio = Math.min(maxRatio, quality === 'low' ? 1 : weakTouch ? 1.5 : quality === 'medium' ? 1.75 : 2);
         gs.renderer.setPixelRatio(ratio);
         let frames = 0;
         let frameClock = 0;
@@ -544,19 +554,45 @@ export default function GameView({
         const W = assets.meta.width;
         const D = assets.meta.depth;
 
+        // 120 Hz screens: the game draws every other refresh (60 fps). Drawing at 120 doubled the
+        // GPU load and the frames came unevenly. The refresh rate is measured on the first frames.
+        let vsyncSamples: number[] = [];
+        let vsyncPrev = 0;
+        let skipOdd = false;
+        let odd = false;
+        let pausedDrawn = 0;
         const frame = (now: number) => {
           raf = requestAnimationFrame(frame);
+          if (vsyncSamples && vsyncPrev) {
+            vsyncSamples.push(now - vsyncPrev);
+            if (vsyncSamples.length >= 40) {
+              const sorted = [...vsyncSamples].sort((a, b) => a - b);
+              skipOdd = sorted[20] < 10; // median refresh under 10 ms = 100 Hz and up
+              vsyncSamples = null as unknown as number[];
+            }
+          }
+          vsyncPrev = now;
+          if (skipOdd) {
+            odd = !odd;
+            if (odd) return;
+          }
+          // paused: the picture stands still behind the menu, a redraw 4 times a second is plenty
+          if (pausedRef.current && now - pausedDrawn < 250) { last = now; return; }
+          if (pausedRef.current) pausedDrawn = now;
           const rawMs = now - last;
           const dt = Math.min(rawMs / 1000, 0.05);
           last = now;
           // stutters a player would feel (a frame over 50 ms) and the worst one, for the report
-          if (runClock > 3) {
+          if (runClock > 3 && !pausedRef.current) {
             if (rawMs > 50) hitches++;
             if (rawMs > worstMs) worstMs = rawMs;
           }
-          frames++;
-          frameClock += dt;
-          runClock += dt;
+          // the paused picture redraws 4 times a second: not a slow frame rate
+          if (!pausedRef.current) {
+            frames++;
+            frameClock += dt;
+            runClock += dt;
+          }
           if (frameClock >= 3) {
             const fps = frames / frameClock;
             frames = 0;
@@ -911,10 +947,29 @@ export default function GameView({
         gs.car.root.quaternion.copy(curQ);
         gs.camera.position.set(curP.x, curP.y + 3, curP.z + 7);
         gs.camera.lookAt(curP);
+        // Shaders of hidden things (lamp glows, mirrors' objects) compiled now as well, and every
+        // texture sent to the GPU before the first frame: otherwise each one uploads the first
+        // time it comes into view (turning, looking around) and the phone stutters (2026-12-11).
+        const hidden: THREE.Object3D[] = [];
+        gs.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
         try {
           await gs.renderer.compileAsync(gs.scene, gs.camera);
         } catch {
           gs.renderer.compile(gs.scene, gs.camera);
+        }
+        for (const o of hidden) o.visible = false;
+        if (disposed) return;
+        {
+          const seen = new Set<THREE.Texture>();
+          gs.scene.traverse((o) => {
+            const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+            for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+              for (const v of Object.values(m)) if (v instanceof THREE.Texture && !(v as THREE.CubeTexture).isCubeTexture) seen.add(v);
+            }
+          });
+          for (const tex of seen) {
+            try { gs.renderer.initTexture(tex); } catch { /* render target or unsupported: uploads on first use */ }
+          }
         }
         if (disposed) return;
         raf = requestAnimationFrame(frame);

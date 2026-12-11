@@ -723,8 +723,12 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
     carRoot.add(c);
     return c;
   });
+  // canvas size in CSS px, kept by resize(): reading clientWidth every frame forced a layout
+  let cssW = renderer.domElement.clientWidth;
+  let cssH = renderer.domElement.clientHeight;
+  const size = new THREE.Vector2();
   const renderMirror = (cam: THREE.PerspectiveCamera, r: MirrorRect) => {
-    const size = renderer.getSize(new THREE.Vector2());
+    renderer.getSize(size);
     cam.aspect = r.w / r.h;
     cam.updateProjectionMatrix();
     renderer.setViewport(r.x, size.y - r.y - r.h, r.w, r.h);
@@ -797,7 +801,7 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
         carRoot.visible = true;
       }
       renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, renderer.domElement.clientWidth, renderer.domElement.clientHeight);
+      renderer.setViewport(0, 0, cssW, cssH);
       renderer.render(scene, camera);
       if (mirrors && mirrorTick) {
         // The cheap mirror pass: no own car, no new shadow map.
@@ -832,6 +836,8 @@ export function buildScene(canvasHost: HTMLElement, assets: GameAssets, quality:
       else blob.rotation.set(-Math.PI / 2, 0, yaw);
     },
     resize(w, h) {
+      cssW = w;
+      cssH = h;
       renderer.setSize(w, h, false);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
