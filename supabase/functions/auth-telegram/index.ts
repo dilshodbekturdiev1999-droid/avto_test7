@@ -1,6 +1,6 @@
 import { corsHeaders } from '../_shared/cors.ts'
 import { createDb } from '../_shared/db.ts'
-import { getLast7Digits } from '../_shared/phone.ts'
+import { getLast7Digits, samePhone } from '../_shared/phone.ts'
 import { botUrlFor } from '../_shared/telegram.ts'
 import { issueSession } from '../_shared/issueSession.ts'
 import { validateSession } from '../_shared/session.ts'
@@ -8,12 +8,12 @@ import { verifyInitData, tgFullName, type TgUser } from '../_shared/telegramInit
 
 // Sign-in with Telegram (app). No password, no "the number must match" rule:
 //  - inside Telegram (Mini App) the signed launch data says who the student is;
-//  - in the APK / a browser the student taps Start in our bot, which tells us his Telegram
-//    account and (once) asks him to share his number.
-// A new student gives his name (and a number, if Telegram did not give one) once; it is kept
-// in app_users so the bot can reach him later. A Telegram-confirmed number that already
-// belongs to an older login+password account signs into THAT account (progress and payments
-// stay), and links it to Telegram.
+//  - in the APK / a browser the student taps Start in our bot, which tells us his Telegram account.
+// Since 2026-12-11 nothing is asked: a new student gets an account named after his Telegram
+// name right away (App Store 5.1.1: no personal data that the app does not need).
+// A paid student confirms his number later ("phone_start" / "phone_status": the bot asks him to
+// share his contact). A Telegram-confirmed number that already belongs to an older
+// login+password account signs into THAT account (progress and payments stay) and links it.
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 }
@@ -55,18 +55,40 @@ async function userByTelegram(db: Db, tgId: number) {
   return data
 }
 
-async function userByPhone(db: Db, phone: string) {
+async function userByPhone(db: Db, phone: string, exceptId?: string) {
   const last7 = getLast7Digits(phone)
   if (!last7) return null
   const { data } = await db
     .from('app_users')
-    .select('id, full_name, telegram_id, is_shared')
+    .select('id, full_name, telegram_id, is_shared, phone')
     .ilike('phone', `%${last7}`)
     .is('deleted_at', null)
-    .limit(1)
-    .maybeSingle()
-  return data && !data.is_shared ? data : null
+    .limit(10)
+  const hit = (data ?? []).find((u) => u.id !== exceptId && samePhone(u.phone, phone))
+  return hit && !hit.is_shared ? hit : null
 }
+
+async function createUser(db: Db, id: Identity, fullName: string, phone: string | null, contact: string | null) {
+  const { data: user, error } = await db
+    .from('app_users')
+    .insert({
+      login: await uniqueLogin(db, id),
+      phone,
+      contact_phone: contact,
+      full_name: fullName,
+      telegram_id: id.tgId,
+      telegram_username: id.username,
+      telegram_chat_id: id.chatId,
+      trial_expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+  await db.from('user_stats').insert({ user_id: user.id })
+  return user.id as string
+}
+
+const nameOf = (id: Identity) => cleanName(id.firstName) || cleanName(id.username) || 'Prava On'
 
 async function uniqueLogin(db: Db, id: Identity): Promise<string> {
   const base = (id.username || '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20)
@@ -105,7 +127,9 @@ async function signInOrAsk(db: Db, id: Identity, deviceId: string) {
       return json({ data: await issueSession(db, old.id, deviceId) })
     }
   }
-  return json({ data: { need_profile: true, first_name: id.firstName, has_phone: !!phone } })
+  // New student: an account right away, nothing asked.
+  const userId = await createUser(db, id, nameOf(id), phone, null)
+  return json({ data: await issueSession(db, userId, deviceId) })
 }
 
 function identityFromTg(u: TgUser): Identity {
@@ -147,6 +171,53 @@ Deno.serve(async (req) => {
         .single()
       if (error) throw error
       return json({ data: { verification_id: row.id, bot_url: botUrlFor(row.id) } })
+    }
+
+    // A signed-in student confirms his number in the bot (paid access follows a confirmed number).
+    if (action === 'phone_start' || action === 'phone_status') {
+      const session = await validateSession(db, body.session_token, device_id, req)
+      if ('error' in session) return json({ error: session.error }, 401)
+      if (session.user.isShared) return json({ error: 'not_allowed' }, 403)
+      const me = session.user.id
+
+      if (action === 'phone_start') {
+        await db.from('phone_verifications').delete().eq('user_id', me).eq('purpose', 'tg_phone')
+        const { data: row, error } = await db
+          .from('phone_verifications')
+          .insert({ purpose: 'tg_phone', user_id: me, expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString() })
+          .select('id')
+          .single()
+        if (error) throw error
+        return json({ data: { verification_id: row.id, bot_url: botUrlFor(row.id) } })
+      }
+
+      const { data: row } = await db
+        .from('phone_verifications')
+        .select('id, purpose, user_id, verified, expires_at, phone, telegram_user_id, telegram_username, first_name, telegram_chat_id')
+        .eq('id', body.verification_id ?? '')
+        .maybeSingle()
+      if (!row || row.purpose !== 'tg_phone' || row.user_id !== me || new Date(row.expires_at).getTime() < Date.now()) {
+        return json({ data: { state: 'expired' } })
+      }
+      if (!row.verified || !row.phone || !row.telegram_user_id) return json({ data: { state: 'pending' } })
+      await db.from('phone_verifications').delete().eq('id', row.id)
+
+      const tgIdentity: Identity = {
+        tgId: Number(row.telegram_user_id),
+        username: row.telegram_username,
+        firstName: row.first_name || '',
+        chatId: row.telegram_chat_id,
+        phone: row.phone,
+      }
+      // The number belongs to an older account (the one he paid on, e.g. on the site):
+      // move Telegram to that account and sign the app into it.
+      const old = await userByPhone(db, row.phone, me)
+      if (old) {
+        await linkTelegram(db, old.id, tgIdentity)
+        return json({ data: { state: 'switched', session: await issueSession(db, old.id, device_id) } })
+      }
+      await db.from('app_users').update({ phone: row.phone, contact_phone: null }).eq('id', me)
+      return json({ data: { state: 'done' } })
     }
 
     if (action === 'link' || action === 'profile') {
@@ -194,8 +265,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'register') {
-      const fullName = cleanName(body.full_name)
-      if (fullName.length < 2) return json({ error: 'name_required' }, 400)
+      const fullName = cleanName(body.full_name).length >= 2 ? cleanName(body.full_name) : nameOf(id)
       const existing = await userByTelegram(db, id.tgId)
       if (existing) {
         await linkTelegram(db, existing.id, id, existing.full_name ? {} : { full_name: fullName })
@@ -209,27 +279,11 @@ Deno.serve(async (req) => {
           return json({ data: await issueSession(db, old.id, device_id) })
         }
       }
+      // Older app builds still send a typed number: kept for the bot, never for access.
       const contact = confirmed ? null : typedPhone(body.phone)
-      if (!confirmed && !contact) return json({ error: 'phone_required' }, 400)
-
-      const { data: user, error } = await db
-        .from('app_users')
-        .insert({
-          login: await uniqueLogin(db, id),
-          phone: confirmed,
-          contact_phone: contact,
-          full_name: fullName,
-          telegram_id: id.tgId,
-          telegram_username: id.username,
-          telegram_chat_id: id.chatId,
-          trial_expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
-        })
-        .select('id')
-        .single()
-      if (error) throw error
-      await db.from('user_stats').insert({ user_id: user.id })
+      const userId = await createUser(db, id, fullName, confirmed, contact)
       if (body.verification_id) await db.from('phone_verifications').delete().eq('id', body.verification_id)
-      return json({ data: await issueSession(db, user.id, device_id) })
+      return json({ data: await issueSession(db, userId, device_id) })
     }
 
     return json({ error: 'invalid_action' }, 400)

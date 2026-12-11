@@ -47,6 +47,15 @@ export function useFullAccess(): boolean {
   return useSyncExternalStore(subscribeFullAccess, getFullAccessSnapshot);
 }
 
+// The site's extras (Avtodrom, 1200+, tournament, final test 50/100/200) are
+// open to every signed-in student (owner, 2026-12-11). The server lets site
+// requests through as well (_shared/origin.ts). The app keeps the paid rules.
+export const EXTRAS_OPEN = true;
+export function useExtrasAccess(): boolean {
+  const full = useFullAccess();
+  return EXTRAS_OPEN || full;
+}
+
 // null tariff (legacy manual grant) is treated as having every feature,
 // including video -- see getAccessInfo() on the server for why.
 export interface AccessInfo {

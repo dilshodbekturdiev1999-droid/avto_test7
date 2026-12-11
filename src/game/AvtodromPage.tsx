@@ -7,7 +7,7 @@ import { isTouchDevice } from './engine/device';
 import { lockLandscape } from './engine/platform';
 import SetupScreen, { type GameSetup } from './ui/SetupScreen';
 import { LockedFeature } from '@/components/LockedFeature';
-import { useFullAccess } from '@/hooks/useAuth';
+import { useExtrasAccess } from '@/hooks/useAuth';
 
 // The 3D part (three.js + physics) is a separate chunk: the car menu shows at once
 // and the game code downloads in the background while the player chooses.
@@ -17,7 +17,7 @@ const GameView = lazy(loadGameView);
 /** Avtodrom: choose category, car and mode, then drive (exam with penalties or free). */
 export default function AvtodromPage() {
   const navigate = useNavigate();
-  const fullAccess = useFullAccess();
+  const fullAccess = useExtrasAccess();
   const [setup, setSetup] = useState<GameSetup | null>(null);
   const [last, setLast] = useState<GameSetup | null>(null);
   const [run, setRun] = useState(0);

@@ -1,7 +1,7 @@
 import { corsHeaders } from '../_shared/cors.ts'
 import { createDb } from '../_shared/db.ts'
 import { hashPassword } from '../_shared/password.ts'
-import { getLast7Digits } from '../_shared/phone.ts'
+import { getLast7Digits, samePhone } from '../_shared/phone.ts'
 import { getAccessInfo } from '../_shared/access.ts'
 
 function json(body: unknown, status = 200) {
@@ -46,10 +46,10 @@ Deno.serve(async (req) => {
 
     const { data: existingPhones } = await db
       .from('app_users')
-      .select('id')
+      .select('id, phone')
       .ilike('phone', `%${last7}`)
-      .limit(1)
-    if (existingPhones && existingPhones.length > 0) return json({ error: 'phone_already_registered' }, 409)
+      .limit(10)
+    if ((existingPhones ?? []).some((r) => samePhone(r.phone, canonicalPhone))) return json({ error: 'phone_already_registered' }, 409)
 
     const { data: existingLogin } = await db
       .from('app_users')

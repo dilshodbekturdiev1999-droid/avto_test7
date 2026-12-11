@@ -1,5 +1,5 @@
 import { createDb } from '../_shared/db.ts'
-import { getLast7Digits } from '../_shared/phone.ts'
+import { getLast7Digits, samePhone } from '../_shared/phone.ts'
 
 // The app (same build as the browser preview) opened inside Telegram as a Mini App.
 const MINI_APP_URL = 'https://dilshodbekturdiev1999-droid.github.io/prava-on-app-preview/'
@@ -64,8 +64,31 @@ Deno.serve(async (req) => {
         .eq('id', verificationId)
         .maybeSingle()
 
-      // App sign-in with Telegram: remember who tapped Start. A student we already know is
-      // signed in right away; a new one shares his number once (any number, no matching).
+      // App: a signed-in student confirms his number (paid access follows a confirmed number).
+      if (row && row.purpose === 'tg_phone') {
+        if (row.verified || new Date(row.expires_at).getTime() < Date.now()) {
+          await sendMessage(chatId, 'Ҳавола эскирган. Иловага қайтиб, «Рақамни тасдиқлаш»ни қайта босинг.')
+          return new Response('ok')
+        }
+        const from = message.from || {}
+        await db.from('phone_verifications').update({
+          telegram_chat_id: String(chatId),
+          telegram_user_id: from.id,
+          telegram_username: from.username ?? null,
+          first_name: [from.first_name, from.last_name].filter(Boolean).join(' ').trim() || null,
+        }).eq('id', verificationId)
+        await sendMessage(chatId, 'Рақамингизни тасдиқлаш учун қуйидаги тугмани босинг:', {
+          reply_markup: {
+            keyboard: [[{ text: '📱 Рақамни юбориш', request_contact: true }]],
+            resize_keyboard: true,
+            one_time_keyboard: true,
+          },
+        })
+        return new Response('ok')
+      }
+
+      // App sign-in with Telegram: remember who tapped Start. Nothing is asked (2026-12-11):
+      // a known student is signed in, a new one gets an account named after his Telegram name.
       if (row && row.purpose === 'tg_login') {
         if (row.verified || new Date(row.expires_at).getTime() < Date.now()) {
           await sendMessage(chatId, 'Ҳавола эскирган. Иловага қайтиб, «Telegram орқали кириш»ни қайта босинг.')
@@ -79,21 +102,13 @@ Deno.serve(async (req) => {
           telegram_user_id: from.id,
           telegram_username: from.username ?? null,
           first_name: firstName || null,
-          verified: !!known,
+          verified: true,
         }).eq('id', verificationId)
         if (known) {
           await db.from('app_users').update({ telegram_chat_id: String(chatId), telegram_username: from.username ?? null }).eq('id', known.id)
-          await sendMessage(chatId, '✅ Тайёр! Prava On иловасига қайтинг — сиз ҳисобингизга кирдингиз.', {
-            reply_markup: { remove_keyboard: true },
-          })
-          return new Response('ok')
         }
-        await sendMessage(chatId, 'Prava On га кириш учун телефон рақамингизни юборинг:', {
-          reply_markup: {
-            keyboard: [[{ text: '📱 Рақамни юбориш', request_contact: true }]],
-            resize_keyboard: true,
-            one_time_keyboard: true,
-          },
+        await sendMessage(chatId, '✅ Тайёр! Prava On иловасига қайтинг — сиз ҳисобингизга кирдингиз.', {
+          reply_markup: { remove_keyboard: true },
         })
         return new Response('ok')
       }
@@ -139,6 +154,15 @@ Deno.serve(async (req) => {
       const from = message.from || {}
       const live = pending && new Date(pending.expires_at).getTime() >= Date.now()
 
+      // App: number confirmation of a signed-in student (the app picks it up on its own).
+      if (live && pending.purpose === 'tg_phone') {
+        await db.from('phone_verifications').update({ phone: sharedPhone, verified: true }).eq('id', pending.id)
+        await sendMessage(chatId, '✅ Рақамингиз тасдиқланди! Prava On иловасига қайтинг.', {
+          reply_markup: { remove_keyboard: true },
+        })
+        return new Response('ok')
+      }
+
       // App sign-in: any number is accepted, the app picks it up on its own.
       if (live && pending.purpose === 'tg_login') {
         await db.from('phone_verifications').update({ phone: sharedPhone, verified: true }).eq('id', pending.id)
@@ -154,7 +178,8 @@ Deno.serve(async (req) => {
         if (known) {
           if (!known.phone) {
             const last7 = getLast7Digits(sharedPhone)
-            const { data: taken } = await db.from('app_users').select('id').ilike('phone', `%${last7}`).neq('id', known.id).limit(1).maybeSingle()
+            const { data: cands } = await db.from('app_users').select('id, phone').ilike('phone', `%${last7}`).neq('id', known.id).limit(10)
+            const taken = (cands ?? []).some((c) => samePhone(c.phone, sharedPhone))
             await db.from('app_users').update(taken ? { contact_phone: sharedPhone } : { phone: sharedPhone }).eq('id', known.id)
           }
         } else {

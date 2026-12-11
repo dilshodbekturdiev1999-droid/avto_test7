@@ -6,7 +6,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { LockedFeature } from '@/components/LockedFeature';
 import { OnlineRadar, useOnlineCount, useSearchingCount } from '@/features/tournament/OnlineRadar';
 import { useToast } from '@/hooks/use-toast';
-import { useFullAccess } from '@/hooks/useAuth';
+import { useExtrasAccess } from '@/hooks/useAuth';
 import { useLeaderboard, useDuelList, useChallengeFriend, useRespondDuel, useRandomMatch } from '@/hooks/useDuels';
 import { useFriendsList } from '@/hooks/useFriends';
 import { useOnlineUsers } from '@/hooks/usePresence';
@@ -22,7 +22,7 @@ type Row = { user_id: string; login: string; avatar_url: string | null; battles:
 const LeaderboardPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const fullAccess = useFullAccess();
+  const fullAccess = useExtrasAccess();
   const { data: rows, isLoading } = useLeaderboard();
   const myUserId = safeStorage.getItem('user_id');
 

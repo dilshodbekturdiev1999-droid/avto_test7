@@ -1,3 +1,4 @@
+import { isSiteRequest } from '../_shared/origin.ts'
 import { corsHeaders } from '../_shared/cors.ts'
 import { createDb } from '../_shared/db.ts'
 import { validateSession } from '../_shared/session.ts'
@@ -327,8 +328,8 @@ Deno.serve(async (req) => {
 
       case 'queue-join': {
         const lang = asLang(body.lang)
-        // Strangers only play full-access students, so the trial lesson limit can't be bypassed.
-        if (!session.user.fullAccess) return json({ error: 'trial_locked' }, 403)
+        // App: strangers only play full-access students. Site: open to every signed-in student.
+        if (!session.user.fullAccess && !isSiteRequest(req)) return json({ error: 'trial_locked' }, 403)
 
         const { count } = await db
           .from('duels')

@@ -1,6 +1,6 @@
 import { corsHeaders } from '../_shared/cors.ts'
 import { createDb } from '../_shared/db.ts'
-import { getLast7Digits } from '../_shared/phone.ts'
+import { getLast7Digits, samePhone } from '../_shared/phone.ts'
 import { BOT_USERNAME, botUrlFor } from '../_shared/telegram.ts'
 
 function json(body: unknown, status = 200) {
@@ -32,8 +32,8 @@ Deno.serve(async (req) => {
         .select('phone, login')
         .ilike('phone', `%${last7}`)
         .not('password_hash', 'is', null)
-        .limit(1)
-      const user = users?.[0]
+        .limit(10)
+      const user = (users ?? []).find((u) => samePhone(u.phone, phone))
       if (!user) return json({ error: 'phone_not_registered' }, 404)
 
       const { data: row, error: insertErr } = await db
@@ -61,10 +61,10 @@ Deno.serve(async (req) => {
       // Full access to the rest is gated by allowed_phones at login/register.
       const { data: existingUsers } = await db
         .from('app_users')
-        .select('id')
+        .select('id, phone')
         .ilike('phone', `%${last7}`)
-        .limit(1)
-      if (existingUsers && existingUsers.length > 0) return json({ error: 'phone_already_registered' }, 409)
+        .limit(10)
+      if ((existingUsers ?? []).some((u) => samePhone(u.phone, phone))) return json({ error: 'phone_already_registered' }, 409)
 
       const { data: row, error: insertErr } = await db
         .from('phone_verifications')

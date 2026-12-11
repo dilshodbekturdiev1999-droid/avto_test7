@@ -10,7 +10,7 @@ import { TestShell } from '@/components/TestShell';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useFullAccess } from '@/hooks/useAuth';
+import { useExtrasAccess } from '@/hooks/useAuth';
 import { LockedFeature } from '@/components/LockedFeature';
 import { useT } from '@/hooks/useT';
 import { cn, isAnswerCorrect } from '@/lib/utils';
@@ -40,7 +40,7 @@ const BotDuelPage = () => {
   const navigate = useNavigate();
   const fromLeaderboard = (useLocation().state as { from?: string } | null)?.from === 'lb';
   const t = useT();
-  const fullAccess = useFullAccess();
+  const fullAccess = useExtrasAccess();
 
   const [round, setRound] = useState(0);
   const [phase, setPhase] = useState<Phase>('loading');

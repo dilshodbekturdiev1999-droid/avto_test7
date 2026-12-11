@@ -1,5 +1,5 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getLast7Digits } from './phone.ts'
+import { getLast9Digits } from './phone.ts'
 
 export interface AccessInfo {
   fullAccess: boolean
@@ -20,19 +20,22 @@ const NO_ACCESS: AccessInfo = { fullAccess: false, tariff: null, expiresAt: null
 // cash-paying students, keep working exactly as before). Paid-via-Multicard
 // rows get a real expires_at set by payment-webhook.
 //
+// Matched on phone9 (generated column: last 9 digits, any formatting), so a
+// number typed with +998 or spaces is found and numbers of different
+// operators with the same last 7 digits are NOT mixed up (2026-12-11).
 // .limit(5) instead of .maybeSingle()/.single(): allowed_phones is filled in
 // by hand and sometimes has the same number twice in different formats --
-// both match the ilike pattern, and .maybeSingle() throws on >1 row. When
+// both have the same phone9, and .maybeSingle() throws on >1 row. When
 // there are multiple matching rows, prefer whichever is currently valid,
 // and among valid ones prefer a permanent (no expiry) grant.
 export async function getAccessInfo(db: SupabaseClient, phone: string): Promise<AccessInfo> {
-  const last7 = getLast7Digits(phone)
-  if (!last7) return NO_ACCESS
+  const last9 = getLast9Digits(phone)
+  if (last9.length < 9) return NO_ACCESS
 
   const { data: rows } = await db
     .from('allowed_phones')
     .select('tariff, expires_at')
-    .ilike('telefon_raqami', `%${last7}`)
+    .eq('phone9', last9)
     .limit(5)
 
   if (!rows || rows.length === 0) return NO_ACCESS
@@ -64,14 +67,14 @@ export async function grantAccess(db: SupabaseClient, phone: string, tariff: str
   const durationDays = TARIFF_DURATIONS[tariff]
   if (!durationDays) throw new Error(`grantAccess: unknown tariff "${tariff}"`)
 
-  const last7 = getLast7Digits(phone)
+  const last9 = getLast9Digits(phone)
   const now = Date.now()
   const durationMs = durationDays * 24 * 60 * 60 * 1000
 
   const { data: existingRows } = await db
     .from('allowed_phones')
     .select('telefon_raqami, expires_at')
-    .ilike('telefon_raqami', `%${last7}`)
+    .eq('phone9', last9)
     .limit(5)
 
   const permanentRow = (existingRows ?? []).find((r) => !r.expires_at)

@@ -1,3 +1,4 @@
+import { isSiteRequest } from '../_shared/origin.ts'
 import { corsHeaders } from '../_shared/cors.ts'
 import { createDb } from '../_shared/db.ts'
 import { validateSession } from '../_shared/session.ts'
@@ -70,7 +71,7 @@ Deno.serve(async (req) => {
       if (isTrialExpired && action !== 'lessons' && action !== 'all-topics' && action !== 'traffic-signs') {
         return denyTrialExpired()
       }
-      if (action === 'random-final-test' && Number(count) > 20) return denyTrial()
+      if (action === 'random-final-test' && Number(count) > 20 && !isSiteRequest(req)) return denyTrial()
     }
 
     let result: any = null

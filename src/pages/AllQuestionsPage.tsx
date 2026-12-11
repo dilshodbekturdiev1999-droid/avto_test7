@@ -10,7 +10,7 @@ import { QuestionNumbers } from '@/components/QuestionNumbers';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/useT';
 import { useTestLang } from '@/hooks/useTestLang';
-import { useFullAccess } from '@/hooks/useAuth';
+import { useExtrasAccess } from '@/hooks/useAuth';
 import { cn, isAnswerCorrect } from '@/lib/utils';
 import { getBundledAllQuestions, trialAllowedLessonIds, type IndexedQuestion } from '@/lib/offlineContent';
 import { safeStorage } from '@/lib/safeStorage';
@@ -70,7 +70,7 @@ const AllQuestionsPage = () => {
   const navigate = useNavigate();
   const t = useT();
   const [lang] = useTestLang();
-  const fullAccess = useFullAccess();
+  const fullAccess = useExtrasAccess();
 
   const [entries, setEntries] = useState<IndexedQuestion[] | null>(null);
   const [session, setSession] = useState<Session | null>(null);

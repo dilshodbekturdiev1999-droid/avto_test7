@@ -10,7 +10,7 @@ import { SaveButton } from '@/features/study/SaveButton';
 import { QuestionNumbers } from '@/components/QuestionNumbers';
 import { invokeFunction } from '@/integrations/supabase/functionsClient';
 import { getDeviceId } from '@/lib/deviceId';
-import { clearSession, useFullAccess } from '@/hooks/useAuth';
+import { clearSession, useExtrasAccess } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { cn, isAnswerCorrect } from '@/lib/utils';
 import { QuestionWithAnswers } from '@/types/database';
@@ -28,7 +28,7 @@ const QUESTION_COUNT_OPTIONS = [20, 50, 100, 200] as const;
 const YakuniyTestPage = () => {
   const navigate = useNavigate();
   const t = useT();
-  const fullAccess = useFullAccess();
+  const fullAccess = useExtrasAccess();
 
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [questions, setQuestions] = useState<FinalTestQuestion[]>([]);
