@@ -58,6 +58,14 @@ const ExamCentersPage = () => {
         ))}
       </div>
 
+      {/* Google Play "government information" rule: we are not the state, and say where the data comes from. */}
+      <p className="mx-auto mt-4 max-w-2xl px-1 text-center text-xs leading-relaxed text-muted-foreground">
+        {t(
+          'Prava On давлат идораси эмас ва имтиҳон марказлари ёки ЙҲХББни ифодаламайди. Манзил ва телефонлар расмий манбадан олинган: ',
+          'Prava On не является государственным органом и не представляет экзаменационные центры или ГУБДД. Адреса и телефоны взяты из официального источника: ',
+        )}
+        <a href="https://yim.uz/" target="_blank" rel="noopener noreferrer" className="underline">yim.uz</a>
+      </p>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto" onCloseAutoFocus={(e) => e.preventDefault()} onOpenAutoFocus={(e) => e.preventDefault()}>
           {open && (

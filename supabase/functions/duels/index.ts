@@ -1,4 +1,5 @@
 import { isSiteRequest } from '../_shared/origin.ts'
+import { hiddenIds, isBlockedPair } from '../_shared/blocks.ts'
 import { corsHeaders } from '../_shared/cors.ts'
 import { createDb } from '../_shared/db.ts'
 import { validateSession } from '../_shared/session.ts'
@@ -47,6 +48,7 @@ Deno.serve(async (req) => {
           .maybeSingle()
         if (!opponent) return json({ error: 'user_not_found' }, 404)
         if (opponent.id === userId) return json({ error: 'invalid_input' }, 400)
+        if (await isBlockedPair(db, userId, opponent.id)) return json({ error: 'user_not_found' }, 404)
 
         const { data: friendship } = await db
           .from('friendships')
@@ -382,7 +384,8 @@ Deno.serve(async (req) => {
       case 'leaderboard': {
         const { data, error } = await db.rpc('get_duel_leaderboard')
         if (error) throw error
-        return json({ data })
+        const hidden = await hiddenIds(db, userId)
+        return json({ data: hidden.size ? (data ?? []).filter((r: { user_id: string }) => !hidden.has(r.user_id)) : data })
       }
 
       default:

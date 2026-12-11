@@ -234,20 +234,20 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
     legalPages: {
       offer: {
         title: 'Оммавий оферта',
-        updated: '2026 йил 13 июлдан амалда',
+        updated: '2026 йил 11 декабрдан амалда',
         sections: [
           {
             heading: '1. Умумий қоидалар',
             body: [
               '"EDU MAX" МЧЖ (кейинги ўринларда — "Ижрочи", "Prava On") ушбу ҳужжат орқали ҳар қандай тўлиқ муомала лаёқатига эга жисмоний шахсга (кейинги ўринларда — "Фойдаланувчи", "Ўқувчи") қуйида кўрсатилган шартларда шартнома тузишни таклиф қилади (оммавий оферта).',
-              'prava-on.com сайтида рўйхатдан ўтиш ва/ёки танланган тарифни тўлаш — ушбу офертанинг шартларини тўлиқ ва сўзсиз қабул қилиш (акцепт) ҳисобланади.',
+              'prava-on.com сайтида ёки Prava On иловасида рўйхатдан ўтиш ва/ёки танланган тарифни тўлаш — ушбу офертанинг шартларини тўлиқ ва сўзсиз қабул қилиш (акцепт) ҳисобланади.',
               'Ушбу ҳужжатнинг тил версиялари ўртасида фарқ бўлган тақдирда, ўзбек тилидаги версия устувор ҳисобланади.',
             ],
           },
           {
             heading: '2. Шартнома предмети',
             body: [
-              'Ижрочи Фойдаланувчига ҳайдовчилик гувоҳномасини олиш назарий имтиҳонига тайёргарлик кўриш учун Prava On онлайн ва офлайн платформасидан фойдаланиш имкониятини беради: видео дарслар, мнемоника усулидаги ўқув материаллари, 44 мавзу бўйича тест топшириқлари (1300+ савол), Якуний тест функцияси, дуэль режими ва йўл белгилари бўлими.',
+              'Ижрочи Фойдаланувчига ҳайдовчилик гувоҳномасини олиш назарий имтиҳонига тайёргарлик кўриш учун Prava On онлайн ва офлайн платформасидан фойдаланиш имкониятини беради: видео дарслар (prava-on.com сайтида), мнемоника усулидаги ўқув материаллари, 44 мавзу бўйича тест топшириқлари (1300+ савол), Якуний тест функцияси, дуэль режими ва йўл белгилари бўлими.',
               'Хизматлар қуйидаги тарифлардан бирига мувофиқ кўрсатилади: 2 ҳафталик ва ойлик — ҳар бир тарифнинг таркиби ва нархи тўлов пайтида сайтда кўрсатилади.',
             ],
           },
@@ -256,7 +256,7 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
             body: [
               'Тарифлар нархи: 2 ҳафта — 45 000 сўм, ой — 70 000 сўм.',
               'Тўлов Click, Payme орқали, шунингдек нақд пул ёки филиалда банк картаси (Uzcard/Humo) орқали қабул қилинади. Фойдаланувчи ушбу усуллардан ўзига қулайини мустақил танлаш ҳуқуқига эга.',
-              'Фойдаланиш муддати танланган тарифга боғлиқ: 2 ҳафталик тариф — 14 кун, ойлик тариф — 30 кун. Иккала тарифга ҳам барча имкониятлар киради. Янги фойдаланувчига 7 кунлик синов даври берилади.',
+              'Фойдаланиш муддати танланган тарифга боғлиқ: 2 ҳафталик тариф — 14 кун, ойлик тариф — 30 кун. Иккала тарифга ҳам барча имкониятлар киради. Сайтда янги фойдаланувчига 7 кунлик синов даври берилади; иловадаги бепул қисмдан муддатсиз фойдаланиш мумкин.',
             ],
           },
           {
@@ -299,39 +299,45 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
       },
       privacy: {
         title: 'Махфийлик сиёсати',
-        updated: '2026 йил 13 июлдан амалда',
+        updated: '2026 йил 11 декабрдан амалда',
         sections: [
           {
             heading: '1. Умумий қоидалар',
             body: [
-              'Ушбу Махфийлик сиёсати "EDU MAX" МЧЖга тегишли Prava On платформаси (кейинги ўринларда — "Платформа") фойдаланувчиларининг шахсий маълумотларини қайта ишлаш тартибини Ўзбекистон Республикасининг "Шахсга доир маълумотлар тўғрисида"ги қонунига (ЎРҚ-547) мувофиқ белгилайди.',
+              'Ушбу Махфийлик сиёсати "EDU MAX" МЧЖга тегишли Prava On платформаси (prava-on.com сайти ва Prava On иловаси, кейинги ўринларда — "Платформа") фойдаланувчиларининг шахсий маълумотларини қайта ишлаш тартибини Ўзбекистон Республикасининг "Шахсга доир маълумотлар тўғрисида"ги қонунига (ЎРҚ-547) мувофиқ белгилайди.',
               'Платформада рўйхатдан ўтиш орқали Фойдаланувчи ўз шахсий маълумотларини ушбу Сиёсат шартларида қайта ишлашга розилик беради.',
+              'Prava On давлат идораси эмас ва ЙҲХББ, ИИВ ёки бошқа давлат органларини ифодаламайди.',
             ],
           },
           {
             heading: '2. Қандай маълумотлар йиғилади',
             body: [
-              'Рўйхатдан ўтишда кўрсатилган телефон рақами ва исм/логин.',
-              'Telegram бот орқали рақамни тасдиқлашда олинадиган Telegram ID.',
-              'Дарслар ва тестларни топшириш натижалари, прогресс статистикаси, вақт бўйича рекордлар.',
-              'Қурилманинг техник идентификатори (device id) — бир ҳисобни бир нечта шахсга узатишдан ҳимоя қилиш учун.',
-              'Браузерда локал сақланадиган маълумотлар (localStorage): сессия токени, танланган интерфейс тили, AI-консультант билан ёзишмалар тарихи.',
+              'Telegram орқали киришда: Telegram ID, Telegram\'даги исм ва username. Телефон рақами фақат ўзингиз Telegram ботида тасдиқласангиз олинади.',
+              'Логин ва парол билан киришда: логин, телефон рақами ва паролнинг хеши (паролнинг ўзи сақланмайди).',
+              'Профил расми (аватар) — фақат ўзингиз юкласангиз. Логин ва аватар турнир жадвали, дуэллар ва дўстлар қидирувида бошқа фойдаланувчиларга кўринади.',
+              'Ўқув маълумотлари: дарслар прогресси, хатолар, сақланганлар, тест ва дуэль натижалари, имтиҳон куни (агар кўрсатсангиз).',
+              'Тўлов учун: чек учун исм ва фамилия, тариф ва тўлов ҳолати. Карта маълумотлари Платформага келмайди — улар тўлов хизмати саҳифасида киритилади.',
+              'Техник маълумотлар: қурилма идентификатори (device id), хато ҳисоботлари (хато тури, логин, саҳифа) ва турнирдаги онлайн ҳолат (сақланмайди).',
+              'Қурилмада сақланадиган маълумотлар: сессия токени, танланган тил ва ўқув прогресси (интернетсиз ишлаш учун).',
             ],
           },
           {
             heading: '3. Маълумотларни қайта ишлаш мақсадлари',
             body: [
               'Платформага киришда Фойдаланувчини идентификация ва аутентификация қилиш.',
-              'Ҳисобни ҳимоя қилиш учун телефон рақамини Telegram орқали тасдиқлаш.',
-              'Тўланган материалларга кириш имкониятини бериш ва ўқув прогрессини кузатиш.',
-              '"AI-консультант" функциясининг ишлашини таъминлаш (курслар ҳақидаги саволларга жавоб бериш).',
+              'Тўланган материалларга кириш имкониятини бериш (тўлов тасдиқланган телефон рақамига боғланади).',
+              'Ўқув прогрессини сақлаш ва қурилмалар ўртасида синхронлаш.',
+              'Турнир, дуэллар ва дўстлар функцияларининг ишлаши.',
+              'Тўловларни қабул қилиш ва ҳисобга олиш.',
+              'Хатоларни топиш ва Платформани яхшилаш.',
+              'Prava On янгиликларини Telegram бот орқали юбориш (ботни тўхтатиш орқали ихтиёрий воз кечиш мумкин).',
             ],
           },
           {
             heading: '4. Маълумотларни учинчи шахсларга узатиш',
             body: [
-              'Платформанинг ишлаши учун маълумотлар қуйидаги хизматлар ёрдамида қайта ишланади: Supabase (маълумотлар базаси ва файлларни сақлаш), Telegram Bot API (телефон рақамини тасдиқлаш), сунъий интеллект хизмати (n8n орқали OpenAI ёки Groq) — AI-консультант ишлаши учун.',
-              'Платформа Фойдаланувчиларнинг шахсий маълумотларини реклама ёки бошқа тижорат мақсадларида учинчи шахсларга сотмайди ва узатмайди.',
+              'Платформанинг ишлаши учун маълумотлар қуйидаги хизматлар ёрдамида қайта ишланади: Supabase (маълумотлар базаси, файллар ва серверлар), Telegram (кириш ва рақамни тасдиқлаш), Multicard (тўловларни қабул қилиш: Click, Payme, банк карталари). Хариталар (Google, Yandex) фақат ўзингиз тугмани боссангиз очилади.',
+              'Платформа Фойдаланувчиларнинг шахсий маълумотларини сотмайди, реклама учун узатмайди, рекламадан ва фойдаланувчиларни кузатиш (трекинг) воситаларидан фойдаланмайди.',
             ],
           },
           {
@@ -339,25 +345,28 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
             body: [
               'Маълумотлар Supabase серверларида, маълумотлар базаси даражасида кириш чекловлари (Row Level Security) билан сақланади — бу бегона шахсларнинг жадваллар мазмунига бевосита киришини истисно қилади.',
               'Ҳисобга кириш Фойдаланувчининг аниқ қурилмасига боғланган индивидуал сессия токени билан ҳимояланади.',
+              'Маълумотлар ҳисоб мавжуд бўлган вақт давомида сақланади. Ҳисоб ўчирилганда унинг маълумотлари ўчирилади; тўловлар ҳақидаги ёзувлар бухгалтерия ҳисоби учун шахсий маълумотларсиз сақланиб қолади.',
             ],
           },
           {
             heading: '6. Фойдаланувчи ҳуқуқлари',
             body: [
-              'Фойдаланувчи истаган пайтда сақланаётган шахсий маълумотлари ҳақида маълумот олиш, уларни тузатиш ёки ўчиришни сўраш ҳуқуқига эга — бунинг учун "Алоқа" бўлимида кўрсатилган телефон ёки Telegram орқали мурожаат қилиш кифоя.',
+              'Ҳисобни ўчириш: иловада ёки сайтда Профиль → «Ҳисобни ўчириш». Йўриқнома: prava-on.com/#/delete-account. Шунингдек, "Алоқа" бўлимидаги телефон ёки Telegram орқали мурожаат қилиш мумкин.',
+              'Фойдаланувчи истаган пайтда сақланаётган шахсий маълумотлари ҳақида маълумот олиш ва уларни тузатишни сўраш ҳуқуқига эга.',
+              'Номаъқул исм ёки расмли фойдаланувчи ҳақида шикоят қилиш ёки уни яшириш мумкин (ўйинчи ёнидаги «⋯» тугмаси). Шикоятлар 24 соат ичида кўриб чиқилади.',
               'Фойдаланувчи шахсий маълумотларни қайта ишлашга розилигини бекор қилиш ҳуқуқига эга, бу эса Платформадан кейинги фойдаланиш имконсиз бўлишига олиб келиши мумкин.',
             ],
           },
           {
             heading: '7. Сиёсатга ўзгартиришлар',
             body: [
-              'Ижрочи ушбу Сиёсатга ўзгартиришлар киритиш ҳуқуқига эга. Долзарб таҳрир доимо сайтнинг футеридаги ҳавола орқали мавжуд бўлади.',
+              'Ижрочи ушбу Сиёсатга ўзгартиришлар киритиш ҳуқуқига эга. Долзарб таҳрир доимо сайт ва иловадаги ҳавола орқали мавжуд бўлади.',
             ],
           },
           {
             heading: '8. Алоқа',
             body: [
-              'Шахсий маълумотларни қайта ишлаш билан боғлиқ барча саволлар бўйича: +998 55 513 27 77, Telegram @avto_test7, Instagram @pravaon.',
+              'Шахсий маълумотларни қайта ишлаш билан боғлиқ барча саволлар бўйича: +998 55 513 27 77, Telegram @avto_test7, developer@prava-on.com.',
             ],
           },
         ],
@@ -495,20 +504,20 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
     legalPages: {
       offer: {
         title: 'Публичная оферта',
-        updated: 'Действует с 13 июля 2026 года',
+        updated: 'Действует с 11 декабря 2026 года',
         sections: [
           {
             heading: '1. Общие положения',
             body: [
               'Настоящий документ является публичной офертой ООО «EDU MAX» (далее — «Исполнитель», «Prava On») в адрес любого дееспособного физического лица (далее — «Пользователь», «Учащийся») заключить договор на условиях, изложенных ниже.',
-              'Регистрация на сайте prava-on.com и/или оплата выбранного тарифа означает полное и безоговорочное принятие (акцепт) условий настоящей оферты.',
+              'Регистрация на сайте prava-on.com или в приложении Prava On и/или оплата выбранного тарифа означает полное и безоговорочное принятие (акцепт) условий настоящей оферты.',
               'В случае расхождений между языковыми версиями настоящего документа приоритет имеет версия на узбекском языке.',
             ],
           },
           {
             heading: '2. Предмет договора',
             body: [
-              'Исполнитель предоставляет Пользователю доступ к образовательной онлайн- и офлайн-платформе Prava On для подготовки к теоретическому экзамену на получение водительского удостоверения: видеоуроки, учебные материалы по методу мнемоники, тестовые задания по 44 темам (1300+ вопросов), функцию Якуний (финального) теста, режим дуэлей с другими пользователями и раздел с дорожными знаками.',
+              'Исполнитель предоставляет Пользователю доступ к образовательной онлайн- и офлайн-платформе Prava On для подготовки к теоретическому экзамену на получение водительского удостоверения: видеоуроки (на сайте prava-on.com), учебные материалы по методу мнемоники, тестовые задания по 44 темам (1300+ вопросов), функцию Якуний (финального) теста, режим дуэлей с другими пользователями и раздел с дорожными знаками.',
               'Услуги оказываются по одному из тарифов: Две недели и месяц — состав и стоимость каждого тарифа указаны на сайте на момент оплаты.',
             ],
           },
@@ -517,7 +526,7 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
             body: [
               'Стоимость тарифов: 2 недели — 45 000 сум, месяц — 70 000 сум.',
               'Оплата принимается через Click, Payme, а также наличными или банковской картой (Uzcard/Humo) в филиале. Пользователь вправе самостоятельно выбрать удобный способ оплаты из перечисленных.',
-              'Срок доступа зависит от выбранного тарифа: тариф на 2 недели — 14 дней, месячный тариф — 30 дней. В оба тарифа входят все возможности. Новому пользователю даётся пробный период 7 дней.',
+              'Срок доступа зависит от выбранного тарифа: тариф на 2 недели — 14 дней, месячный тариф — 30 дней. В оба тарифа входят все возможности. На сайте новому пользователю даётся пробный период 7 дней; бесплатной частью приложения можно пользоваться без срока.',
             ],
           },
           {
@@ -560,65 +569,74 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
       },
       privacy: {
         title: 'Политика конфиденциальности',
-        updated: 'Действует с 13 июля 2026 года',
+        updated: 'Действует с 11 декабря 2026 года',
         sections: [
           {
             heading: '1. Общие положения',
             body: [
-              'Настоящая Политика конфиденциальности определяет порядок обработки персональных данных пользователей платформы Prava On (далее — «Платформа»), принадлежащей ООО «EDU MAX», в соответствии с Законом Республики Узбекистан «О персональных данных» (ЗРУ-547).',
+              'Настоящая Политика конфиденциальности определяет порядок обработки персональных данных пользователей платформы Prava On (сайт prava-on.com и приложение Prava On, далее — «Платформа»), принадлежащей ООО «EDU MAX», в соответствии с Законом Республики Узбекистан «О персональных данных» (ЗРУ-547).',
               'Регистрируясь на Платформе, Пользователь даёт согласие на обработку своих персональных данных на условиях настоящей Политики.',
+              'Prava On не является государственным органом и не представляет ГУБДД, МВД или иные государственные органы.',
             ],
           },
           {
             heading: '2. Какие данные собираются',
             body: [
-              'Номер телефона и имя/логин, указанные при регистрации.',
-              'Telegram ID, получаемый при верификации номера через Telegram-бота.',
-              'Результаты прохождения уроков и тестов, статистика прогресса, рекорды по времени.',
-              'Технический идентификатор устройства (device id) — для защиты от передачи одного аккаунта нескольким лицам.',
-              'Данные, сохраняемые локально в браузере (localStorage): токен сессии, выбранный язык интерфейса, история переписки с AI-консультантом.',
+              'При входе через Telegram: Telegram ID, имя и username в Telegram. Номер телефона — только если вы сами подтвердите его в Telegram-боте.',
+              'При входе по логину и паролю: логин, номер телефона и хеш пароля (сам пароль не хранится).',
+              'Фото профиля (аватар) — только если вы сами его загрузите. Логин и аватар видны другим пользователям в таблице турнира, дуэлях и поиске друзей.',
+              'Учебные данные: прогресс уроков, ошибки, сохранённое, результаты тестов и дуэлей, дата экзамена (если вы её указали).',
+              'Для оплаты: имя и фамилия для чека, тариф и статус платежа. Данные карты на Платформу не поступают — они вводятся на странице платёжного сервиса.',
+              'Технические данные: идентификатор устройства (device id), отчёты об ошибках (тип ошибки, логин, страница) и онлайн-статус в турнире (не сохраняется).',
+              'Данные на устройстве: токен сессии, выбранный язык и учебный прогресс (для работы без интернета).',
             ],
           },
           {
             heading: '3. Цели обработки данных',
             body: [
               'Идентификация и аутентификация Пользователя при входе на Платформу.',
-              'Верификация номера телефона через Telegram для защиты аккаунта.',
-              'Предоставление доступа к оплаченным материалам и отслеживание учебного прогресса.',
-              'Обеспечение работы функции «AI-консультант» (ответы на вопросы о курсах).',
+              'Предоставление доступа к оплаченным материалам (оплата привязывается к подтверждённому номеру телефона).',
+              'Сохранение учебного прогресса и синхронизация между устройствами.',
+              'Работа турнира, дуэлей и друзей.',
+              'Приём и учёт платежей.',
+              'Поиск ошибок и улучшение Платформы.',
+              'Отправка новостей Prava On через Telegram-бот (можно отказаться, остановив бота).',
             ],
           },
           {
             heading: '4. Передача данных третьим лицам',
             body: [
-              'Для функционирования Платформы данные обрабатываются с использованием следующих сервисов: Supabase (хранение базы данных и файлов), Telegram Bot API (верификация номера телефона), а также сервис искусственного интеллекта (n8n через OpenAI или Groq) — для работы AI-консультанта.',
-              'Платформа не продаёт и не передаёт персональные данные Пользователей третьим лицам в рекламных или иных коммерческих целях.',
+              'Для работы Платформы данные обрабатываются с помощью сервисов: Supabase (база данных, файлы и серверы), Telegram (вход и подтверждение номера), Multicard (приём платежей: Click, Payme, банковские карты). Карты (Google, Yandex) открываются только по вашему нажатию.',
+              'Платформа не продаёт персональные данные Пользователей, не передаёт их для рекламы, не показывает рекламу и не использует средства отслеживания (трекинга).',
             ],
           },
           {
             heading: '5. Хранение и защита данных',
             body: [
-              'Данные хранятся на серверах Supabase с ограничением доступа на уровне базы данных (Row Level Security), исключающим прямой доступ посторонних лиц к содержимому таблиц.',
+              'Данные хранятся на серверах Supabase с ограничениями доступа на уровне базы данных (Row Level Security), что исключает прямой доступ посторонних к содержимому таблиц.',
               'Доступ к аккаунту защищён индивидуальным токеном сессии, привязанным к конкретному устройству Пользователя.',
+              'Данные хранятся, пока существует аккаунт. При удалении аккаунта его данные удаляются; записи о платежах сохраняются без персональных данных для бухгалтерского учёта.',
             ],
           },
           {
-            heading: '6. Права пользователя',
+            heading: '6. Права Пользователя',
             body: [
-              'Пользователь вправе в любой момент запросить сведения о хранимых персональных данных, их исправление или удаление, обратившись по телефону или в Telegram, указанным в разделе «Контакты».',
-              'Пользователь вправе отозвать согласие на обработку персональных данных, что может повлечь невозможность дальнейшего использования Платформы.',
+              'Удаление аккаунта: в приложении или на сайте Профиль → «Удалить аккаунт». Инструкция: prava-on.com/#/delete-account. Также можно обратиться по телефону или в Telegram, указанным в разделе «Контакты».',
+              'Пользователь вправе в любой момент получить сведения о хранимых персональных данных и потребовать их исправления.',
+              'На пользователя с неприличным именем или фото можно пожаловаться или скрыть его (кнопка «⋯» рядом с игроком). Жалобы рассматриваются в течение 24 часов.',
+              'Пользователь вправе отозвать согласие на обработку персональных данных, что может сделать дальнейшее использование Платформы невозможным.',
             ],
           },
           {
-            heading: '7. Изменения политики',
+            heading: '7. Изменения Политики',
             body: [
-              'Исполнитель вправе вносить изменения в настоящую Политику. Актуальная редакция всегда доступна на сайте по ссылке в футере.',
+              'Исполнитель вправе вносить изменения в настоящую Политику. Актуальная редакция всегда доступна по ссылке на сайте и в приложении.',
             ],
           },
           {
             heading: '8. Контакты',
             body: [
-              'По всем вопросам, связанным с обработкой персональных данных: +998 55 513 27 77, Telegram @avto_test7, Instagram @pravaon.',
+              'По всем вопросам обработки персональных данных: +998 55 513 27 77, Telegram @avto_test7, developer@prava-on.com.',
             ],
           },
         ],
@@ -756,20 +774,20 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
     legalPages: {
       offer: {
         title: 'Public Offer',
-        updated: 'In effect since July 13, 2026',
+        updated: 'In effect since December 11, 2026',
         sections: [
           {
             heading: '1. General provisions',
             body: [
               'This document is a public offer by "EDU MAX" LLC (hereinafter — the "Provider", "Prava On") to any legally capable individual (hereinafter — the "User", "Student") to enter into an agreement on the terms set out below.',
-              'Registering on prava-on.com and/or paying for a chosen plan constitutes full and unconditional acceptance of the terms of this offer.',
+              'Registering on prava-on.com or in the Prava On app and/or paying for a chosen plan constitutes full and unconditional acceptance of the terms of this offer.',
               'In case of discrepancies between language versions of this document, the Uzbek-language version prevails.',
             ],
           },
           {
             heading: '2. Subject of the agreement',
             body: [
-              'The Provider grants the User access to the Prava On online and offline platform for preparing for the theoretical driving-license exam: video lessons, mnemonic-method study materials, test questions across 44 topics (1,300+ questions), the Yakuniy (final) test feature, duels with other users, and the road-signs section.',
+              'The Provider grants the User access to the Prava On online and offline platform for preparing for the theoretical driving-license exam: video lessons (on prava-on.com), mnemonic-method study materials, test questions across 44 topics (1,300+ questions), the Yakuniy (final) test feature, duels with other users, and the road-signs section.',
               'Services are provided under one of the following plans: 2 weeks, month — the content and price of each plan are shown on the site at the time of payment.',
             ],
           },
@@ -778,7 +796,7 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
             body: [
               'Plan prices: 2 weeks — 45,000 UZS, month — 70,000 UZS.',
               'Payment is accepted via Click, Payme, cash, or bank card (Uzcard/Humo) at a branch. The User may freely choose any of the listed payment methods.',
-              'The access period depends on the chosen plan: 2 weeks — 14 days, month — 30 days. Both plans include every feature. New users get a 7-day trial.',
+              'The access period depends on the chosen plan: 2 weeks — 14 days, month — 30 days. Both plans include every feature. On the website new users get a 7-day trial; the free part of the app has no time limit.',
             ],
           },
           {
@@ -821,65 +839,74 @@ const BASE_DICTS: Record<'uz' | 'ru' | 'en', LandingDict> = {
       },
       privacy: {
         title: 'Privacy Policy',
-        updated: 'In effect since July 13, 2026',
+        updated: 'In effect since December 11, 2026',
         sections: [
           {
             heading: '1. General provisions',
             body: [
-              'This Privacy Policy sets out how the Prava On platform (the "Platform"), operated by "EDU MAX" LLC, processes users\' personal data in accordance with the Law of the Republic of Uzbekistan "On Personal Data" (ZRU-547).',
+              'This Privacy Policy sets out how the Prava On platform (the prava-on.com website and the Prava On app, the "Platform"), owned by EDU MAX LLC, processes the personal data of its users in accordance with the Law of the Republic of Uzbekistan "On Personal Data" (ZRU-547).',
               'By registering on the Platform, the User consents to the processing of their personal data under the terms of this Policy.',
+              'Prava On is not a government body and does not represent the traffic police, the Ministry of Internal Affairs or any other government agency.',
             ],
           },
           {
-            heading: '2. Data collected',
+            heading: '2. What data is collected',
             body: [
-              'Phone number and name/login provided at registration.',
-              'Telegram ID obtained when verifying the phone number via the Telegram bot.',
-              'Lesson and test results, progress statistics, and best-time records.',
-              'A technical device identifier, used to prevent one account being shared across multiple people.',
-              'Data stored locally in the browser (localStorage): session token, selected interface language, and AI-consultant chat history.',
+              'When signing in with Telegram: Telegram ID, your Telegram name and username. Your phone number only if you confirm it yourself in our Telegram bot.',
+              'When signing in with a login and password: login, phone number and a password hash (the password itself is not stored).',
+              'Profile photo (avatar), only if you upload one. Your login and avatar are visible to other users in the tournament table, duels and friend search.',
+              'Study data: lesson progress, mistakes, saved items, test and duel results, exam date (if you set it).',
+              'For payments: first and last name for the receipt, tariff and payment status. Card details never reach the Platform; they are entered on the payment provider\'s page.',
+              'Technical data: device identifier (device id), error reports (error type, login, page) and online status in the tournament (not stored).',
+              'Data on your device: session token, chosen language and study progress (to work offline).',
             ],
           },
           {
             heading: '3. Purposes of processing',
             body: [
-              'Identifying and authenticating the User when logging into the Platform.',
-              'Verifying the phone number via Telegram to protect the account.',
-              'Granting access to paid materials and tracking learning progress.',
-              'Operating the "AI consultant" feature (answering questions about the courses).',
+              'Identifying and authenticating the User when signing in.',
+              'Giving access to paid materials (payment is linked to a confirmed phone number).',
+              'Saving study progress and syncing it between devices.',
+              'Running the tournament, duels and friends features.',
+              'Accepting and recording payments.',
+              'Finding errors and improving the Platform.',
+              'Sending Prava On news through the Telegram bot (you can opt out by stopping the bot).',
             ],
           },
           {
-            heading: '4. Disclosure to third parties',
+            heading: '4. Sharing data with third parties',
             body: [
-              'To operate the Platform, data is processed using the following services: Supabase (database and file storage), the Telegram Bot API (phone number verification), and an AI service (n8n via OpenAI or Groq) for the AI consultant.',
-              "The Platform does not sell or transfer Users' personal data to third parties for advertising or other commercial purposes.",
+              'To operate the Platform, data is processed by these services: Supabase (database, files and servers), Telegram (sign-in and number confirmation), Multicard (payment processing: Click, Payme, bank cards). Maps (Google, Yandex) open only when you tap them.',
+              'The Platform does not sell users\' personal data, does not share it for advertising, shows no ads and uses no tracking tools.',
             ],
           },
           {
-            heading: '5. Storage and protection',
+            heading: '5. Storage and protection of data',
             body: [
-              'Data is stored on Supabase servers with database-level access restrictions (Row Level Security), preventing unauthorized direct access to table contents.',
-              "Account access is protected by an individual session token tied to the User's specific device.",
+              'Data is stored on Supabase servers with database-level access restrictions (Row Level Security), which prevents outsiders from accessing table contents directly.',
+              'Account access is protected by an individual session token tied to the User\'s specific device.',
+              'Data is kept while the account exists. When an account is deleted its data is deleted; payment records are kept without personal data for accounting.',
             ],
           },
           {
             heading: '6. User rights',
             body: [
-              'The User may at any time request information about their stored personal data, its correction, or its deletion, by contacting the phone number or Telegram listed under "Contacts".',
+              'Deleting your account: in the app or on the website, Profile → "Delete account". Instructions: prava-on.com/#/delete-account. You can also contact us by phone or Telegram (see "Contact").',
+              'The User may at any time request information about their stored personal data and ask for it to be corrected.',
+              'You can report or hide a user with an offensive name or photo (the "⋯" button next to the player). Reports are reviewed within 24 hours.',
               'The User may withdraw consent to the processing of personal data, which may make further use of the Platform impossible.',
             ],
           },
           {
-            heading: '7. Changes to this policy',
+            heading: '7. Changes to this Policy',
             body: [
-              'The Provider may amend this Policy. The current version is always available via the link in the site footer.',
+              'The Provider may amend this Policy. The current version is always available via the link on the website and in the app.',
             ],
           },
           {
-            heading: '8. Contacts',
+            heading: '8. Contact',
             body: [
-              'For all questions related to personal data processing: +998 55 513 27 77, Telegram @avto_test7, Instagram @pravaon.',
+              'For any questions about personal data processing: +998 55 513 27 77, Telegram @avto_test7, developer@prava-on.com.',
             ],
           },
         ],

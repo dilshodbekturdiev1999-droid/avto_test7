@@ -87,6 +87,7 @@ Deno.serve(async (req) => {
           telegram_id: null,
           telegram_username: null,
           telegram_chat_id: null,
+          apple_sub: null,
           exam_date: null,
           deleted_at: new Date().toISOString(),
         })

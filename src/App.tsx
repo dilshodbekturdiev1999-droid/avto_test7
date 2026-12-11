@@ -24,6 +24,7 @@ const BranchesPage = lazy(() => import("./pages/BranchesPage"));
 const AvtodromPage = lazy(() => import("./game/AvtodromPage"));
 const FoydaliMalumotlarPage = lazy(() => import("./pages/FoydaliMalumotlarPage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
+const DeleteAccountInfoPage = lazy(() => import("./pages/DeleteAccountInfoPage"));
 const MistakesPage = lazy(() => import("./pages/MistakesPage"));
 const AllQuestionsPage = lazy(() => import("./pages/AllQuestionsPage"));
 const SavedPage = lazy(() => import("./pages/SavedPage"));
@@ -161,6 +162,7 @@ const App = () => (
           <Route path="/" element={<RootRoute />} />
           <Route path="/oferta" element={<LegalPage type="offer" />} />
           <Route path="/privacy" element={<LegalPage type="privacy" />} />
+          <Route path="/delete-account" element={<DeleteAccountInfoPage />} />
           <Route path="/profile" element={
             <ProtectedRoute>
               <ProfilePage />
