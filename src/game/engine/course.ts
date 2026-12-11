@@ -90,8 +90,8 @@ export function buildCourse(meta: AutodromeMeta): Course {
     cross: R(968, 1788, 1178, 2012),
     // boxes: the second dead-end street is the cars' (B), the first the trucks' (C); reverse in to the left
     box: {
-      C: { rect: R(492, 2575, 622, 2762), line: mz(2744) },
-      B: { rect: R(398, 3160, 480, 3285), line: mz(3253) },
+      C: { rect: R(492, 2575, 622, 2796), line: mz(2744) },
+      B: { rect: R(398, 3160, 480, 3290), line: mz(3253) },
     },
     rail: R(300, 214, 720, 304),
     railLine: mx(448),
