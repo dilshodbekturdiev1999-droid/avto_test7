@@ -8,8 +8,10 @@ import "./index.css";
 import "./styles/design.css";
 import "./styles/site.css";
 import { applyDesign } from "./lib/design";
+import { initSfx } from "./lib/sfx";
 
 applyDesign();
+initSfx();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw-signs.js').catch(() => {});
 initStudySync();
 initExamDateSync();

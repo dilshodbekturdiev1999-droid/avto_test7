@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTheme } from '@/hooks/useTheme';
 import { mountBackground, mountSign, themeFor, type StageKind, type StageTheme } from './scene';
+import { playSfx, stopSfx } from '@/lib/sfx';
 
 export interface StageAction {
   label: string;
@@ -134,12 +135,13 @@ export function ResultStage({ kind, value, unit = '%', big, title, note, actions
     };
     const onResize = () => { bg = mountBackground(bgEl, theme, spotAt, bg.pulse); };
     if (reduce) paint(END);
-    else raf = requestAnimationFrame(loop);
+    else { raf = requestAnimationFrame(loop); playSfx(kind); }
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('resize', onResize);
     return () => {
       cancelAnimationFrame(raf);
       sign.tl.kill();
+      stopSfx();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('resize', onResize);
     };
